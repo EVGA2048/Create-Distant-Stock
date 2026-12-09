@@ -20,6 +20,7 @@ import dev.distantstock.menu.RequesterMenu;
 import dev.distantstock.net.StockSyncS2C;
 import dev.distantstock.routing.TowerActivation;
 import dev.distantstock.routing.TowerChunkLoader;
+import dev.distantstock.stock.StockCache;
 import dev.distantstock.stock.StockScanner;
 import dev.distantstock.routing.WorldIdentity;
 import dev.distantstock.link.NetworkAnnouncementService;
@@ -104,6 +105,7 @@ public final class GameClock {
         // The scanner's suppliers are registered once per world start; without this they pile up,
         // and every scan after the second world entry walks the same docks twice.
         StockScanner.clearExtra();
+        StockCache.clear();
         LOG.info("[DistantStock] transport stopped");
     }
 
