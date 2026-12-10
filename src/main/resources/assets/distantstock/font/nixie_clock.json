@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "distantstock:font/nixie_clock.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": ["0123456789:"]
+    }
+  ]
+}

@@ -20,6 +20,9 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
     private DyeColor color = DyeColor.ORANGE;
     private boolean twentyFourHour = true;
     private boolean muted;
+    private int displayedMinute = -1;
+    private boolean displayedTwentyFourHour;
+    private String cachedDisplay;
     /** Persisted so unloading/reloading a chunk inside Create's short trigger window cannot replay it. */
     private long lastChimeKey = Long.MIN_VALUE;
 
@@ -87,7 +90,14 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
 
     public String displayText() {
         if (level == null) return twentyFourHour ? "00:00" : "12:00";
-        return formatTime(timeOfDayTicks(level), twentyFourHour);
+        int ticks = timeOfDayTicks(level);
+        int minute = ticks * 60 / 1000;
+        if (minute != displayedMinute || twentyFourHour != displayedTwentyFourHour) {
+            cachedDisplay = formatTime(ticks, twentyFourHour);
+            displayedMinute = minute;
+            displayedTwentyFourHour = twentyFourHour;
+        }
+        return cachedDisplay;
     }
 
     /**

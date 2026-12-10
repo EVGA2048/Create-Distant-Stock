@@ -2,6 +2,7 @@ package dev.distantstock.block;
 
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,11 +36,11 @@ public final class NixieClockBlock extends BaseEntityBlock implements IWrenchabl
     public static final MapCodec<NixieClockBlock> CODEC = simpleCodec(NixieClockBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
-    // A 16x8x3 wall body. The glass tubes protrude visually from this base.
-    private static final VoxelShape NORTH = Block.box(0, 4, 13, 16, 12, 16);
-    private static final VoxelShape SOUTH = Block.box(0, 4, 0, 16, 12, 3);
-    private static final VoxelShape WEST = Block.box(13, 4, 0, 16, 12, 16);
-    private static final VoxelShape EAST = Block.box(0, 4, 0, 3, 12, 16);
+    // The lower shelf projects from the wall; the tubes stand behind its front lip.
+    private static final VoxelShaper SHAPE = VoxelShaper.forHorizontal(Shapes.or(
+            Block.box(0, 3, 7.625, 16, 6.25, 16),
+            Block.box(1, 6.25, 9.5, 15, 13, 12.5),
+            Block.box(1, 6.25, 14, 15, 10.5, 16)), Direction.NORTH);
 
     public NixieClockBlock(Properties properties) {
         super(properties);
@@ -79,12 +81,7 @@ public final class NixieClockBlock extends BaseEntityBlock implements IWrenchabl
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
                                    CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case SOUTH -> SOUTH;
-            case WEST -> WEST;
-            case EAST -> EAST;
-            default -> NORTH;
-        };
+        return SHAPE.get(state.getValue(FACING));
     }
 
     @Override

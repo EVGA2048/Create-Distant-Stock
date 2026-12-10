@@ -59,6 +59,8 @@ public final class SignalLampClientSmoke {
         if (mc.getOverlay() != null || mc.screen == null || mc.getModelManager().getMissingModel() == null) return;
         done = true;
         try {
+            verify(mc.getItemRenderer().getModel(new ItemStack(ModBlocks.NIXIE_CLOCK.get()), null, null, 0), mc);
+            dev.distantstock.client.NixieClockRenderSmoke.check();
             if (Arrays.stream(FactoryPanelConnectionHandler.class.getDeclaredMethods())
                     .noneMatch(m -> m.getName().contains("distantstock$lampOutput"))) {
                 throw new AssertionError("Client lamp connection mixin was not applied");

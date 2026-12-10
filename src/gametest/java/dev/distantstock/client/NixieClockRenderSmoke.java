@@ -1,0 +1,84 @@
+package dev.distantstock.client;
+
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.math.Axis;
+import dev.distantstock.block.ModBlocks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.DyeColor;
+import org.joml.Matrix4f;
+import java.nio.file.Path;
+
+/** Draw the baked clock and its block-entity display in the same framebuffer to catch glass depth regressions. */
+public final class NixieClockRenderSmoke {
+    public static void check() throws Exception {
+        var mc = Minecraft.getInstance();
+        var target = new TextureTarget(800, 400, true, Minecraft.ON_OSX);
+        var view = RenderSystem.getModelViewStack();
+        int lightId = RenderSystem.getShaderTexture(2);
+        RenderSystem.backupProjectionMatrix();
+        view.pushMatrix();
+        var white = new NativeImage(16, 16, false);
+        white.fillRect(0, 0, 16, 16, -1);
+        try (var light = new DynamicTexture(white); var memory = new ByteBufferBuilder(262144)) {
+            view.identity().translate(0, 0, -2000);
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 800, 400, 0, 1000, 3000), VertexSorting.ORTHOGRAPHIC_Z);
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+            Lighting.setupFor3DItems();
+            RenderSystem.setShaderTexture(2, light.getId());
+            try (var dark = draw(mc, target, memory, false); var lit = draw(mc, target, memory, true)) {
+                // Each front-facing tube must gain visible filament pixels with the display on.
+                for (int centre : new int[]{86, 158, 252, 323}) {
+                    int changed = 0;
+                    for (int y = 112; y < 202; y++) {
+                        for (int x = centre - 26; x < centre + 26; x++) {
+                            if (dark.getPixelRGBA(x, y) != lit.getPixelRGBA(x, y)) changed++;
+                        }
+                    }
+                    if (changed < 120) throw new AssertionError("Clock filament hidden at x=" + centre);
+                }
+                lit.writeToFile(Path.of("nixie-clock.png"));
+            }
+        } finally {
+            view.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            RenderSystem.setShaderTexture(2, lightId);
+            target.destroyBuffers();
+            mc.getMainRenderTarget().bindWrite(true);
+        }
+    }
+
+    private static NativeImage draw(Minecraft mc, TextureTarget target, ByteBufferBuilder memory, boolean lit) {
+        target.setClearColor(.18f, .20f, .20f, 1);
+        target.clear(Minecraft.ON_OSX);
+        target.bindWrite(true);
+        var buffers = MultiBufferSource.immediate(memory);
+        for (int i = 0; i < 2; i++) {
+            var pose = new PoseStack();
+            pose.translate(205 + i * 392, 202, 0);
+            pose.scale(345, -345, 345);
+            pose.mulPose(Axis.XP.rotationDegrees(i == 0 ? 4 : 14));
+            pose.mulPose(Axis.YP.rotationDegrees(i == 0 ? 180 : 151));
+            pose.translate(-.5, -.5, -.75);
+            var state = ModBlocks.NIXIE_CLOCK.get().defaultBlockState();
+            mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            NixieClockRenderer.renderDisplay(state, lit ? (i == 0 ? "18:32" : "6:32") : "",
+                    i == 0 ? DyeColor.ORANGE : DyeColor.CYAN, i == 0,
+                    pose, buffers, OverlayTexture.NO_OVERLAY);
+            buffers.endBatch();
+        }
+        return Screenshot.takeScreenshot(target);
+    }
+}
