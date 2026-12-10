@@ -38,8 +38,8 @@ public final class NixieClockBlock extends BaseEntityBlock implements IWrenchabl
 
     // The lower shelf projects from the wall; the tubes stand behind its front lip.
     private static final VoxelShaper SHAPE = VoxelShaper.forHorizontal(Shapes.or(
-            Block.box(0, 3, 7.625, 16, 6.25, 16),
-            Block.box(1, 6.25, 9.5, 15, 13, 12.5),
+            Block.box(0, 3, 7.5, 16, 6.25, 16),
+            Block.box(1, 6.25, 9.5, 15, 12.25, 12.5),
             Block.box(1, 6.25, 14, 15, 10.5, 16)), Direction.NORTH);
 
     public NixieClockBlock(Properties properties) {
