@@ -17,9 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import dev.distantstock.routing.RemoteNetworkId;
 import dev.distantstock.routing.WorldIdentity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,10 +44,10 @@ public final class CreateStock {
         boolean any = false;
         for (StockCache.Entry e : items) {
             if (e == null || e.count <= 0) continue;
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.itemId));
-            if (item == null || item == Items.AIR) continue;
+            ItemStack stack = e.stack();
+            if (stack.isEmpty()) continue;
             any = true;
-            if (e.count > exact.getCountOf(new ItemStack(item))) return false;
+            if (e.count > exact.getCountOf(stack)) return false;
         }
         return any;
     }
@@ -233,11 +231,13 @@ public final class CreateStock {
         }
         List<BigItemStack> stacks = new ArrayList<>();
         for (StockCache.Entry e : items) {
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.itemId));
-            if (item == null || item == Items.AIR || e.count <= 0) {
+            if (e == null || e.count <= 0) {
                 continue;
             }
-            ItemStack requested = new ItemStack(item);
+            ItemStack requested = e.stack();
+            if (requested.isEmpty()) {
+                continue;
+            }
             stacks.add(new BigItemStack(requested, e.count));
         }
         if (stacks.isEmpty()) {

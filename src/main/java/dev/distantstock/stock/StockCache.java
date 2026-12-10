@@ -27,7 +27,14 @@ public final class StockCache {
         }
 
         public ItemStack stack() {
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+            if (itemId == null) {
+                return ItemStack.EMPTY;
+            }
+            ResourceLocation id = ResourceLocation.tryParse(itemId);
+            if (id == null) {
+                return ItemStack.EMPTY;
+            }
+            Item item = BuiltInRegistries.ITEM.get(id);
             if (item == null || item == Items.AIR) {
                 return ItemStack.EMPTY;
             }
@@ -225,6 +232,18 @@ public final class StockCache {
     public static int size(UUID freq) {
         List<Entry> list = freq == null ? null : CACHE.get(freq);
         return list == null ? 0 : list.size();
+    }
+
+    public static void clear() {
+        CACHE.clear();
+        WATCHED.clear();
+        WRITTEN.clear();
+        LOCAL.clear();
+        NETWORK_CACHE.clear();
+        NETWORK_WATCHED.clear();
+        NETWORK_WRITTEN.clear();
+        LOCAL_NETWORKS.clear();
+        REFUSED.clear();
     }
 
     private static List<Entry> demo() {
