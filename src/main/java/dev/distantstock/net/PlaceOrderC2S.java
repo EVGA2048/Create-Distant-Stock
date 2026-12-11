@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record PlaceOrderC2S(List<Line> lines, UUID receivingDockGroupId) implements CustomPacketPayload {
+    private static final org.apache.logging.log4j.Logger LOG = org.apache.logging.log4j.LogManager.getLogger();
+
     /** {@code key} is the stack the player picked off the stock list, when it carries components. */
     public record Line(String itemId, int count, net.minecraft.world.item.ItemStack key) {
     }
@@ -156,8 +158,14 @@ public record PlaceOrderC2S(List<Line> lines, UUID receivingDockGroupId) impleme
             List<LinkQueues.Line> items = new ArrayList<>();
             for (Line line : msg.lines) {
                 if (line.count > 0 && line.itemId != null && !line.itemId.isBlank()) {
-                    items.add(new LinkQueues.Line(line.itemId, line.count,
-                            dev.distantstock.stock.StockKeys.encode(line.key, p.registryAccess())));
+                    String key = dev.distantstock.stock.StockKeys.encode(line.key, p.registryAccess());
+                    if (key.isEmpty() && !dev.distantstock.stock.StockKeys.mayOmitKey(line.key)) {
+                        LOG.warn("[DistantStock/Order] refused order from {}: {} carries components that do not fit the wire",
+                                p.getGameProfile().getName(), line.itemId);
+                        p.displayClientMessage(Component.translatable("gui.distantstock.order_fail"), true);
+                        return;
+                    }
+                    items.add(new LinkQueues.Line(line.itemId, line.count, key));
                 }
             }
             if (desk != null) {

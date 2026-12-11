@@ -54,8 +54,8 @@ public final class TranserverStockService {
         var registries = server == null ? null : server.registryAccess();
         var lines = full.stream()
                 .limit((long) StockWireCodec.PAGE_ITEMS * StockWireCodec.MAX_PAGES)
-                .map(item -> new LinkQueues.Line(item.itemId, item.count,
-                        StockKeys.encode(item.key, registries))).toList();
+                .map(item -> StockKeys.stockLine(item, registries))
+                .filter(java.util.Objects::nonNull).toList();
         if (SERVED_SNAPSHOTS.size() >= SNAPSHOT_LIMIT) {
             SERVED_SNAPSHOTS.entrySet().stream()
                     .min(java.util.Comparator.comparingLong(entry -> entry.getValue().createdAt()))

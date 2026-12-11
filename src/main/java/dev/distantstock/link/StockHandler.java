@@ -22,16 +22,20 @@ final class StockHandler implements HttpHandler {
             List<StockCache.Entry> list = freq == null ? List.of() : StockCache.get(freq);
             var registries = dev.distantstock.stock.StockKeys.liveRegistries();
             StringBuilder sb = new StringBuilder("{\"ok\":true,\"items\":[");
-            for (int i = 0; i < list.size(); i++) {
-                if (i > 0) {
+            boolean first = true;
+            for (StockCache.Entry e : list) {
+                var line = dev.distantstock.stock.StockKeys.stockLine(e, registries);
+                if (line == null) {
+                    continue;
+                }
+                if (!first) {
                     sb.append(',');
                 }
-                StockCache.Entry e = list.get(i);
-                sb.append("{\"id\":\"").append(LinkHttp.jsonEsc(e.itemId))
-                        .append("\",\"n\":").append(e.count);
-                String key = dev.distantstock.stock.StockKeys.encode(e.key, registries);
-                if (!key.isEmpty()) {
-                    sb.append(",\"key\":\"").append(LinkHttp.jsonEsc(key)).append('"');
+                first = false;
+                sb.append("{\"id\":\"").append(LinkHttp.jsonEsc(line.itemId()))
+                        .append("\",\"n\":").append(line.count());
+                if (!line.keyNbt().isEmpty()) {
+                    sb.append(",\"key\":\"").append(LinkHttp.jsonEsc(line.keyNbt())).append('"');
                 }
                 sb.append('}');
             }

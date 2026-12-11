@@ -166,8 +166,11 @@ public final class RemoteRedstoneRequesterBlockEntity extends RedstoneRequesterB
             }
             String id = BuiltInRegistries.ITEM.getKey(entry.stack.getItem()).toString();
             // A fluid is ordered by the form the warehouse counts it in, whatever amount the tank
-            // item in the slot happens to hold.
+            // item in the slot happens to hold. Another stack with components is ordered by them.
             ItemStack key = dev.distantstock.stock.StockKeys.requestKey(entry.stack);
+            if (key.isEmpty() && !entry.stack.isComponentsPatchEmpty()) {
+                key = entry.stack;
+            }
             int count = entry.count;
             Integer known = knownStock(summary, id, key);
             if (known != null) {

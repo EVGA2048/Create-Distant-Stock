@@ -36,9 +36,14 @@ public final class StockKeys {
         return server == null ? null : server.registryAccess();
     }
 
+    /** Only a plain item has no key of its own. */
+    public static boolean mayOmitKey(ItemStack stack) {
+        return stack == null || stack.isEmpty() || stack.isComponentsPatchEmpty();
+    }
+
     /** The key for the wire: empty when the stack needs none, or when it will not fit. */
     public static String encode(ItemStack key, HolderLookup.Provider registries) {
-        if (key == null || key.isEmpty() || key.isComponentsPatchEmpty() || registries == null) {
+        if (mayOmitKey(key) || registries == null) {
             return "";
         }
         String encoded = PackageCodec.encode(key.getCount() == 1 ? key : key.copyWithCount(1), registries);
@@ -46,16 +51,32 @@ public final class StockKeys {
     }
 
     /**
-     * The key a stock row keeps: the row's stack when its components are what tell it from other
-     * rows of the same item, and only while that fits the wire. A row with more in it than fits is
-     * listed by its id alone, as every row was before keys existed.
+     * The key a stock row keeps: the row's stack whenever its components set it apart from plain
+     * items. A stack whose key will not fit the wire keeps that stack here so stock checks still
+     * match it and never the plain item; the wire snapshot leaves such a row out instead.
      */
     public static ItemStack rowKey(ItemStack stack, HolderLookup.Provider registries) {
-        if (stack == null || stack.isEmpty() || stack.isComponentsPatchEmpty()) {
+        if (mayOmitKey(stack)) {
             return ItemStack.EMPTY;
         }
         ItemStack key = stack.getCount() == 1 ? stack : stack.copyWithCount(1);
-        return encode(key, registries).isEmpty() ? ItemStack.EMPTY : key;
+        if (encode(key, registries).isEmpty()) {
+            LOG.warn("[DistantStock/Key] {} has components that do not fit the wire; keeping its own key so plain items never match it",
+                    id(stack));
+        }
+        return key;
+    }
+
+    /**
+     * The wire line for a stock row, or null when the row carries components that will not fit the
+     * wire. Sending such a row with an empty key would advertise it as the plain item.
+     */
+    public static LinkQueues.Line stockLine(StockCache.Entry item, HolderLookup.Provider registries) {
+        String encoded = encode(item.key, registries);
+        if (encoded.isEmpty() && !mayOmitKey(item.key)) {
+            return null;
+        }
+        return new LinkQueues.Line(item.itemId, item.count, encoded);
     }
 
     /**
@@ -89,15 +110,22 @@ public final class StockKeys {
 
     /**
      * The line that orders one stack the way the warehouse counts it: a fluid by the form its
-     * summary is kept in, whatever amount the tank item offered here holds; an ordinary item by id.
+     * summary is kept in, whatever amount the tank item offered here holds; another stack by its
+     * components; a plain item by id.
      *
-     * <p>Null for a fluid whose key does not fit the wire. Without it the line would order the bare
-     * tank item rather than the fluid, and a warehouse that keeps empty ones would send those.
+     * <p>Null for a stack whose components do not fit the wire. Without its key the line would
+     * order the plain item instead, and a warehouse that keeps plain ones would send those.
      */
     public static LinkQueues.Line line(ItemStack stack, int count, HolderLookup.Provider registries) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
         ItemStack key = requestKey(stack);
         if (key.isEmpty()) {
-            return new LinkQueues.Line(id(stack), count, "");
+            if (mayOmitKey(stack)) {
+                return new LinkQueues.Line(id(stack), count, "");
+            }
+            key = stack;
         }
         String encoded = encode(key, registries);
         if (encoded.isEmpty()) {
