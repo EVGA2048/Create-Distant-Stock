@@ -25,7 +25,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record PlaceOrderC2S(List<Line> lines, UUID receivingDockGroupId) implements CustomPacketPayload {
-    public record Line(String itemId, int count) {
+    /** {@code key} is the stack the player picked off the stock list, when it carries components. */
+    public record Line(String itemId, int count, net.minecraft.world.item.ItemStack key) {
     }
 
     public static final Type<PlaceOrderC2S> TYPE = new Type<>(
@@ -33,6 +34,7 @@ public record PlaceOrderC2S(List<Line> lines, UUID receivingDockGroupId) impleme
     public static final StreamCodec<RegistryFriendlyByteBuf, Line> LINE_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, Line::itemId,
             ByteBufCodecs.VAR_INT, Line::count,
+            net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, Line::key,
             Line::new);
     public static final StreamCodec<RegistryFriendlyByteBuf, PlaceOrderC2S> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.collection(ArrayList::new, LINE_CODEC), PlaceOrderC2S::lines,
@@ -154,7 +156,8 @@ public record PlaceOrderC2S(List<Line> lines, UUID receivingDockGroupId) impleme
             List<LinkQueues.Line> items = new ArrayList<>();
             for (Line line : msg.lines) {
                 if (line.count > 0 && line.itemId != null && !line.itemId.isBlank()) {
-                    items.add(new LinkQueues.Line(line.itemId, line.count));
+                    items.add(new LinkQueues.Line(line.itemId, line.count,
+                            dev.distantstock.stock.StockKeys.encode(line.key, p.registryAccess())));
                 }
             }
             if (desk != null) {

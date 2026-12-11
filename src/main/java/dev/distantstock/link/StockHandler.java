@@ -20,6 +20,7 @@ final class StockHandler implements HttpHandler {
             }
             UUID freq = LinkHttp.queryUuid(ex.getRequestURI().getRawQuery(), "freq");
             List<StockCache.Entry> list = freq == null ? List.of() : StockCache.get(freq);
+            var registries = dev.distantstock.stock.StockKeys.liveRegistries();
             StringBuilder sb = new StringBuilder("{\"ok\":true,\"items\":[");
             for (int i = 0; i < list.size(); i++) {
                 if (i > 0) {
@@ -27,7 +28,12 @@ final class StockHandler implements HttpHandler {
                 }
                 StockCache.Entry e = list.get(i);
                 sb.append("{\"id\":\"").append(LinkHttp.jsonEsc(e.itemId))
-                        .append("\",\"n\":").append(e.count).append('}');
+                        .append("\",\"n\":").append(e.count);
+                String key = dev.distantstock.stock.StockKeys.encode(e.key, registries);
+                if (!key.isEmpty()) {
+                    sb.append(",\"key\":\"").append(LinkHttp.jsonEsc(key)).append('"');
+                }
+                sb.append('}');
             }
             sb.append("]}");
             LinkHttp.reply(ex, 200, sb.toString());

@@ -1,6 +1,7 @@
 package dev.distantstock.link;
 
 import dev.distantstock.routing.RemoteNetworkId;
+import dev.distantstock.stock.StockKeys;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,7 +16,9 @@ import java.util.UUID;
 public final class StockWireCodec {
     private static final int QUERY_MAGIC = 0x44535351;
     private static final int RESULT_MAGIC = 0x44535352;
-    private static final int VERSION = 2;
+    /** 3 carries an item key on a line that needs one; 2 carries the page cursor; 1 is one frame. */
+    public static final int VERSION = 3;
+    public static final int VERSION_WITH_PAGES = 2;
     /** Each Router message is deliberately small, even when a warehouse has thousands of SKUs. */
     public static final int PAGE_ITEMS = 128;
     public static final int MAX_PAGES = 256;
@@ -41,13 +44,20 @@ public final class StockWireCodec {
     }
 
     public static byte[] encodeQuery(Query query) throws IOException {
+        return encodeQuery(query, VERSION);
+    }
+
+    /** A peer on a build before item keys refuses a query frame it does not know; ask in the one it does. */
+    public static byte[] encodeQuery(Query query, int version) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
         out.writeInt(QUERY_MAGIC);
-        out.writeInt(VERSION);
+        out.writeInt(version);
         uuid(out, query.queryId());
         network(out, query.networkId());
-        out.writeInt(query.page());
+        if (version >= VERSION_WITH_PAGES) {
+            out.writeInt(query.page());
+        }
         return bytes.toByteArray();
     }
 
@@ -55,18 +65,23 @@ public final class StockWireCodec {
         DataInputStream in = input(payload, 16 * 1024);
         int magic = in.readInt();
         int version = in.readInt();
-        if (magic != QUERY_MAGIC || (version != 1 && version != VERSION)) {
+        if (magic != QUERY_MAGIC || version < 1 || version > VERSION) {
             throw new IOException("Unsupported stock query");
         }
         UUID id = uuid(in);
         RemoteNetworkId network = network(in);
-        Query query = new Query(id, network, version >= 2 ? in.readInt() : 0);
+        Query query = new Query(id, network, version >= VERSION_WITH_PAGES ? in.readInt() : 0);
         end(in);
         return query;
     }
 
     public static byte[] encodeResult(Result result) throws IOException {
-        return encodeResultVersion(result, VERSION);
+        return encodeResult(result, VERSION);
+    }
+
+    /** Reply in the version the query was asked in. */
+    public static byte[] encodeResult(Result result, int version) throws IOException {
+        return encodeResultVersion(result, version);
     }
 
     /** Reply safely to old v1 queries still queued during an upgrade, without huge frames. */
@@ -78,7 +93,7 @@ public final class StockWireCodec {
         DataInputStream in = input(payload, 16 * 1024);
         if (in.readInt() != QUERY_MAGIC) throw new IOException("Unsupported stock query");
         int version = in.readInt();
-        if (version != 1 && version != VERSION) throw new IOException("Unsupported stock query version");
+        if (version < 1 || version > VERSION) throw new IOException("Unsupported stock query version");
         return version;
     }
 
@@ -86,39 +101,61 @@ public final class StockWireCodec {
         if (result.items().size() > PAGE_ITEMS) {
             throw new IOException("Stock result has too many items");
         }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(bytes);
-        out.writeInt(RESULT_MAGIC);
-        out.writeInt(version);
-        uuid(out, result.queryId());
-        network(out, result.networkId());
-        if (version >= 2) {
-            out.writeInt(result.page());
-            out.writeInt(result.totalPages());
+        byte[] payload = encode(result, version, version >= VERSION);
+        if (payload.length > MAX_BYTES) {
+            // The keys made the page too large for one Router message. Without its key a row is one
+            // of several that share an item, and cannot be packed, so the keyed rows are left out.
+            payload = encode(result, version, false);
         }
-        out.writeInt(result.items().size());
-        for (LinkQueues.Line line : result.items()) {
-            text(out, line.itemId(), 256);
-            out.writeInt(line.count());
-        }
-        byte[] payload = bytes.toByteArray();
         if (payload.length > MAX_BYTES) {
             throw new IOException("Stock result exceeds wire limit");
         }
         return payload;
     }
 
+    private static byte[] encode(Result result, int version, boolean withKeys) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(RESULT_MAGIC);
+        out.writeInt(version);
+        uuid(out, result.queryId());
+        network(out, result.networkId());
+        if (version >= VERSION_WITH_PAGES) {
+            out.writeInt(result.page());
+            out.writeInt(result.totalPages());
+        }
+        List<LinkQueues.Line> lines = new ArrayList<>(result.items().size());
+        for (LinkQueues.Line line : result.items()) {
+            // A peer on an older build has nowhere to put the key, and could not pack the row without it.
+            if (!withKeys && !line.keyNbt().isEmpty()) continue;
+            lines.add(line);
+        }
+        out.writeInt(lines.size());
+        for (LinkQueues.Line line : lines) {
+            text(out, line.itemId(), 256);
+            out.writeInt(line.count());
+            if (version >= VERSION) {
+                boolean hasKey = !line.keyNbt().isEmpty();
+                out.writeBoolean(hasKey);
+                if (hasKey) {
+                    text(out, line.keyNbt(), StockKeys.MAX_CHARS);
+                }
+            }
+        }
+        return bytes.toByteArray();
+    }
+
     public static Result decodeResult(byte[] payload) throws IOException {
         DataInputStream in = input(payload, 1024 * 1024);
         int magic = in.readInt();
         int version = in.readInt();
-        if (magic != RESULT_MAGIC || (version != 1 && version != VERSION)) {
+        if (magic != RESULT_MAGIC || version < 1 || version > VERSION) {
             throw new IOException("Unsupported stock result");
         }
         UUID queryId = uuid(in);
         RemoteNetworkId networkId = network(in);
-        int page = version >= 2 ? in.readInt() : 0;
-        int pages = version >= 2 ? in.readInt() : 1;
+        int page = version >= VERSION_WITH_PAGES ? in.readInt() : 0;
+        int pages = version >= VERSION_WITH_PAGES ? in.readInt() : 1;
         int size = in.readInt();
         if (size < 0 || size > (version == 1 ? 4096 : PAGE_ITEMS)) {
             throw new IOException("Stock result item count is invalid");
@@ -130,7 +167,11 @@ public final class StockWireCodec {
             if (count < 0) {
                 throw new IOException("Stock count is invalid");
             }
-            items.add(new LinkQueues.Line(item, count));
+            String keyNbt = "";
+            if (version >= VERSION && in.readBoolean()) {
+                keyNbt = text(in, StockKeys.MAX_CHARS);
+            }
+            items.add(new LinkQueues.Line(item, count, keyNbt));
         }
         end(in);
         if (version == 1 && size > PAGE_ITEMS) {

@@ -124,6 +124,16 @@ public final class RemotePackagerBlockEntity extends PackagerBlockEntity {
         return false;
     }
 
+    /**
+     * Whether a packager is this machine, in either mode. The fluid mode is a FluidLogistics
+     * subclass rather than this class, so it is recognised by its block entity type.
+     */
+    public static boolean isRemote(PackagerBlockEntity packager) {
+        return packager instanceof RemotePackagerBlockEntity
+                || packager.getType() == net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE
+                .get(ModBlockEntities.REMOTE_FLUID_PACKAGER_ID);
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();

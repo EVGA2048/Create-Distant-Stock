@@ -225,6 +225,80 @@ public final class PackageDispatchCodecCheck {
         require(java.nio.ByteBuffer.wrap(legacyStock).getInt(4) == 1
                         && StockWireCodec.decodeResult(legacyStock).equals(stockResult),
                 "old v1 stock results are no longer readable during rolling upgrade");
+
+        // A line can carry the ordered stack itself, next to its id, for an item whose components
+        // tell it apart from other stacks of the same item.
+        String tankItem = "fluidlogistics:compressed_storage_tank";
+        String waterKey = "d2F0ZXIga2V5";
+        String lavaKey = "bGF2YSBrZXk=";
+        OrderRequestCodec.Request keyedOrder = new OrderRequestCodec.Request(network, groupId,
+                UUID.randomUUID(), UUID.randomUUID(), "装配线", List.of(
+                new LinkQueues.Line(tankItem, 1000, waterKey),
+                new LinkQueues.Line(tankItem, 500, lavaKey),
+                new LinkQueues.Line("minecraft:iron_ingot", 64)));
+        byte[] keyedBytes = OrderRequestCodec.encode(keyedOrder);
+        require(java.nio.ByteBuffer.wrap(keyedBytes).getInt(4) == 6
+                        && OrderRequestCodec.decode(keyedBytes).equals(keyedOrder),
+                "an order with a keyed line did not survive a version 6 round trip");
+        require(java.nio.ByteBuffer.wrap(orderBytes).getInt(4) == 5,
+                "an order without a keyed line stopped being written in the version every peer reads");
+        OrderRequestCodec.Request downgraded = OrderRequestCodec.decode(
+                OrderRequestCodec.encode(keyedOrder, 5));
+        require(downgraded.lines().equals(List.of(new LinkQueues.Line(tankItem, 1000),
+                        new LinkQueues.Line(tankItem, 500),
+                        new LinkQueues.Line("minecraft:iron_ingot", 64))),
+                "a version 5 order still carried a line key");
+        rejectsOrder(OrderRequestCodec.encode(keyedOrder, 7),
+                "an order request from a newer build was accepted");
+
+        StockWireCodec.Result keyedStock = new StockWireCodec.Result(UUID.randomUUID(), network, List.of(
+                new LinkQueues.Line(tankItem, 64000, waterKey),
+                new LinkQueues.Line(tankItem, 1000, lavaKey),
+                new LinkQueues.Line("minecraft:iron_ingot", 512)));
+        byte[] keyedStockBytes = StockWireCodec.encodeResult(keyedStock);
+        require(java.nio.ByteBuffer.wrap(keyedStockBytes).getInt(4) == 3
+                        && StockWireCodec.decodeResult(keyedStockBytes).equals(keyedStock),
+                "a stock page with keyed lines did not survive a version 3 round trip");
+        require(java.nio.ByteBuffer.wrap(StockWireCodec.encodeQuery(stockQuery)).getInt(4) == 3
+                        && java.nio.ByteBuffer.wrap(stockBytes).getInt(4) == 3,
+                "stock frames are no longer written in the newest version");
+        // A peer that has not announced item keys is asked in version 2, and the reply leaves out
+        // the lines it could not pack.
+        byte[] pagedQuery = StockWireCodec.encodeQuery(stockQuery, StockWireCodec.VERSION_WITH_PAGES);
+        require(java.nio.ByteBuffer.wrap(pagedQuery).getInt(4) == 2
+                        && StockWireCodec.queryVersion(pagedQuery) == 2
+                        && StockWireCodec.decodeQuery(pagedQuery).equals(stockQuery),
+                "a version 2 stock query is no longer written or read");
+        StockWireCodec.Result oldPeerStock = StockWireCodec.decodeResult(
+                StockWireCodec.encodeResult(keyedStock, StockWireCodec.VERSION_WITH_PAGES));
+        require(oldPeerStock.items().equals(List.of(new LinkQueues.Line("minecraft:iron_ingot", 512))),
+                "a version 2 stock reply still carried a keyed line");
+        // Keyed rows that do not fit one Router message are left out, key and all: a row that lost
+        // its key could not be told from its neighbours or packed. The plain rows still arrive.
+        String longKey = "k".repeat(dev.distantstock.stock.StockKeys.MAX_CHARS);
+        var heavy = new java.util.ArrayList<LinkQueues.Line>();
+        for (int i = 0; i < StockWireCodec.PAGE_ITEMS - 1; i++) {
+            heavy.add(new LinkQueues.Line("minecraft:stone", i + 1, longKey));
+        }
+        heavy.add(new LinkQueues.Line("minecraft:iron_ingot", 512));
+        byte[] heavyBytes = StockWireCodec.encodeResult(
+                new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, heavy));
+        require(heavyBytes.length <= StockWireCodec.MAX_BYTES
+                        && StockWireCodec.decodeResult(heavyBytes).items()
+                        .equals(List.of(new LinkQueues.Line("minecraft:iron_ingot", 512))),
+                "a stock page too large with its keys did not leave out the keyed rows");
+        var fitting = new java.util.ArrayList<LinkQueues.Line>();
+        for (int i = 0; i < 20; i++) {
+            fitting.add(new LinkQueues.Line("minecraft:stone", i + 1, longKey));
+        }
+        StockWireCodec.Result fittingPage = new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, fitting);
+        require(StockWireCodec.decodeResult(StockWireCodec.encodeResult(fittingPage)).equals(fittingPage),
+                "a stock page that fits one message lost its keys");
+        try {
+            StockWireCodec.decodeResult(java.util.Arrays.copyOf(keyedStockBytes, keyedStockBytes.length + 1));
+            throw new AssertionError("keyed stock result trailing data was accepted");
+        } catch (IOException expected) {
+        }
         // A warehouse with 5,000 item types must not create one 5,000-line transport message.
         // Every page has an explicit index and a strict small byte/count budget.
         var largeStock = new java.util.ArrayList<LinkQueues.Line>();

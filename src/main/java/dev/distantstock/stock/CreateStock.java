@@ -187,7 +187,11 @@ public final class CreateStock {
                 continue;
             }
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(row.stack.getItem());
-            out.add(new StockCache.Entry(id.toString(), row.count));
+            // Rows the id alone cannot tell apart keep their stack. An order for one of them has to
+            // match the network's own stack item for item and component for component, and a bare
+            // stack of that item matches none of them.
+            ItemStack key = StockKeys.rowKey(row.stack, StockKeys.liveRegistries());
+            out.add(new StockCache.Entry(id.toString(), row.count, key));
         }
         return out;
     }

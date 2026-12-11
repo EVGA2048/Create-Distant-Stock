@@ -138,8 +138,12 @@ public final class LinkClient {
             return;
         }
         List<StockCache.Entry> items = new ArrayList<>();
+        var registries = dev.distantstock.stock.StockKeys.liveRegistries();
         for (LinkQueues.Line line : OrderHandler.parseItems(json)) {
-            items.add(new StockCache.Entry(line.itemId(), line.count()));
+            StockCache.Entry entry = dev.distantstock.stock.StockKeys.entry(line, registries);
+            if (entry != null) {
+                items.add(entry);
+            }
         }
         StockCache.put(freq, items, StockCache.Source.PEER);
     }
@@ -223,7 +227,11 @@ public final class LinkClient {
             }
             LinkQueues.Line line = order.items.get(i);
             sb.append("{\"id\":\"").append(LinkHttp.jsonEsc(line.itemId()))
-                    .append("\",\"n\":").append(line.count()).append('}');
+                    .append("\",\"n\":").append(line.count());
+            if (!line.keyNbt().isEmpty()) {
+                sb.append(",\"key\":\"").append(LinkHttp.jsonEsc(line.keyNbt())).append('"');
+            }
+            sb.append('}');
         }
         return sb.append("]}").toString();
     }

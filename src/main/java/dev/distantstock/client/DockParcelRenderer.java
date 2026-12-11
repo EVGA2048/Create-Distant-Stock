@@ -41,6 +41,9 @@ public final class DockParcelRenderer implements BlockEntityRenderer<DockBlockEn
     /** The remote parcel inherits Create's 12x12 box geometry; only the texture differs. */
     private static final PartialModel REMOTE_PACKAGE = PartialModel.of(
             ResourceLocation.fromNamespaceAndPath(DistantStock.MODID, "item/remote_package_12x12"));
+    /** FluidLogistics' see-through box; the fluid inside it is drawn by {@link #render} below the shell. */
+    private static final ResourceLocation REMOTE_FLUID_PACKAGE =
+            ResourceLocation.fromNamespaceAndPath(DistantStock.MODID, "remote_fluid_package");
 
     /**
      * The lift is built here rather than loaded from a model.
@@ -94,6 +97,8 @@ public final class DockParcelRenderer implements BlockEntityRenderer<DockBlockEn
         if (model == null) {
             return;
         }
+        boolean remoteFluid = net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")
+                && REMOTE_FLUID_PACKAGE.equals(BuiltInRegistries.ITEM.getKey(parcel.getItem()));
         var frame = DockParcelMotion.frame(PackageItem.getWidth(parcel), PackageItem.getHeight(parcel),
                 send, receive);
         if (frame.clipY() <= 0) {
@@ -105,11 +110,12 @@ public final class DockParcelRenderer implements BlockEntityRenderer<DockBlockEn
         pose.scale(frame.scale(), frame.scale(), frame.scale());
         pose.pushPose();
         pose.translate(-.5, 0, -.5);
-        drawModel(model, frame.clipY(), pose, out, innerLight);
+        // The fluid parcel's window panes have to stay see-through, or the fluid drawn below sits
+        // behind opaque glass. Solid ignores alpha; cutoutMipped is what FluidLogistics draws it with.
+        drawModel(model, frame.clipY(), pose,
+                remoteFluid ? buffers.getBuffer(RenderType.cutoutMipped()) : out, innerLight);
         pose.popPose();
-        if (net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")
-                && ResourceLocation.fromNamespaceAndPath(DistantStock.MODID, "remote_fluid_package")
-                .equals(BuiltInRegistries.ITEM.getKey(parcel.getItem()))) {
+        if (remoteFluid) {
             dev.distantstock.compat.fluidlogistics.FluidLogisticsClientCompat
                     .renderContentsForEntity(parcel, pose, buffers, innerLight);
         }

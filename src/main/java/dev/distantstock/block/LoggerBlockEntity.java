@@ -231,7 +231,8 @@ public final class LoggerBlockEntity extends BlockEntity implements IHaveGoggleI
             if (!(linked.blockEntity instanceof com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlockEntity link)) {
                 continue;
             }
-            if (link.getPackager() instanceof RemotePackagerBlockEntity packager
+            if (link.getPackager() instanceof com.simibubi.create.content.logistics.packager.PackagerBlockEntity packager
+                    && RemotePackagerBlockEntity.isRemote(packager)
                     && underTower(packager.getLevel(), packager.getBlockPos(), base, radiusSq)) {
                 return true;
             }

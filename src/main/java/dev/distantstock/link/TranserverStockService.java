@@ -6,6 +6,7 @@ import dev.distantstock.routing.WorldIdentity;
 import dev.distantstock.stock.CreateStock;
 import dev.distantstock.stock.NetworkDirectory;
 import dev.distantstock.stock.StockCache;
+import dev.distantstock.stock.StockKeys;
 import dev.transerver.api.DeliveryResult;
 import dev.transerver.api.ReceivedMessage;
 import dev.transerver.api.TranserverApi;
@@ -49,9 +50,12 @@ public final class TranserverStockService {
                     + (StockWireCodec.PAGE_ITEMS * StockWireCodec.MAX_PAGES)
                     + " 种物品；当前快照按安全上限截断");
         }
+        MinecraftServer server = TranserverBridge.server();
+        var registries = server == null ? null : server.registryAccess();
         var lines = full.stream()
                 .limit((long) StockWireCodec.PAGE_ITEMS * StockWireCodec.MAX_PAGES)
-                .map(item -> new LinkQueues.Line(item.itemId, item.count)).toList();
+                .map(item -> new LinkQueues.Line(item.itemId, item.count,
+                        StockKeys.encode(item.key, registries))).toList();
         if (SERVED_SNAPSHOTS.size() >= SNAPSHOT_LIMIT) {
             SERVED_SNAPSHOTS.entrySet().stream()
                     .min(java.util.Comparator.comparingLong(entry -> entry.getValue().createdAt()))
@@ -163,8 +167,9 @@ public final class TranserverStockService {
             if (network.nodeId().equals(local)) {
                 continue;
             }
-            // V2 pages require both nodes updated. A legacy peer cannot understand the new
-            // query frame; sending it anyhow would just manufacture dead letters indefinitely.
+            // V2 pages require both nodes updated. A legacy peer cannot understand the new query
+            // frame; sending it anyhow would just manufacture dead letters indefinitely. The same
+            // goes for the frame that carries item keys, so that one waits for the peer to announce it.
             if (ProtocolHelloService.compatibility(network.nodeId().toString())
                     != ProtocolHelloService.Compatibility.COMPATIBLE) continue;
             // 对面刚说过"不认识它"就先别追问 —— 但只是**等一等**，不是永远不问。这条以前是永久的
@@ -184,7 +189,10 @@ public final class TranserverStockService {
                 UUID queryId = UUID.randomUUID();
                 int page = NEXT_PAGE.getOrDefault(network, 0);
                 boolean queued = TranserverBridge.queueSend(network.nodeId().toString(), RoutingChannels.STOCK_QUERY,
-                        StockWireCodec.encodeQuery(new StockWireCodec.Query(queryId, network, page)), queryId.toString());
+                        StockWireCodec.encodeQuery(new StockWireCodec.Query(queryId, network, page),
+                                ProtocolHelloService.hasCapability(network.nodeId(), ProtocolHelloService.ITEM_KEYS)
+                                        ? StockWireCodec.VERSION : StockWireCodec.VERSION_WITH_PAGES),
+                        queryId.toString());
                 if (queued) {
                     OUTSTANDING.put(network, new Pending(queryId, page, System.currentTimeMillis()));
                     LAST_ATTEMPT.put(network, System.currentTimeMillis());
@@ -268,9 +276,8 @@ public final class TranserverStockService {
         StockWireCodec.Result result = new StockWireCodec.Result(query.queryId(), query.networkId(),
                 query.page(), totalPages, lines);
         var sent = TranserverBridge.sendAsync(message.source(), RoutingChannels.STOCK_RESULT,
-                StockWireCodec.queryVersion(message.payload()) == 1
-                        ? StockWireCodec.encodeLegacyResult(result)
-                        : StockWireCodec.encodeResult(result), query.queryId().toString());
+                StockWireCodec.encodeResult(result, Math.min(StockWireCodec.queryVersion(message.payload()),
+                        StockWireCodec.VERSION)), query.queryId().toString());
         sent.whenComplete((id, error) -> applied.complete(
                 error == null ? DeliveryResult.APPLIED : DeliveryResult.RETRY));
         noteQuery(shortId(query.networkId()) + " 已发送库存 " + lines.size()
@@ -349,7 +356,10 @@ public final class TranserverStockService {
                 if (id == null || BuiltInRegistries.ITEM.get(id) == Items.AIR) {
                     continue;
                 }
-                entries.add(new StockCache.Entry(line.itemId(), line.count()));
+                StockCache.Entry entry = StockKeys.entry(line, server.registryAccess());
+                if (entry != null) {
+                    entries.add(entry);
+                }
             }
             assembly.items.addAll(entries);
             assembly.nextPage++;

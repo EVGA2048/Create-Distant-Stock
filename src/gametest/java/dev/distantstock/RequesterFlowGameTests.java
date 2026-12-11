@@ -16,7 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
@@ -300,7 +300,7 @@ public final class RequesterFlowGameTests {
                 "a freshly placed request desk already carried a Create/Distant network binding");
 
         var player = h.makeMockPlayer(GameType.SURVIVAL);
-        FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         dev.distantstock.menu.MenuSync.writeGauge(wire, pos, desk);
         var opened = dev.distantstock.menu.RequesterMenu.fromNetwork(34, player.getInventory(), wire);
         h.assertTrue(opened.openedNetworkId() == null && opened.openedDistantNetworkId().isEmpty(),
@@ -363,7 +363,7 @@ public final class RequesterFlowGameTests {
         desk.setHomeAddress("本端-222");
         desk.setReceivingGroup(groupId);
 
-        FriendlyByteBuf gaugeWire = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf gaugeWire = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         dev.distantstock.menu.MenuSync.writeGauge(gaugeWire, pos, desk);
         var openedDesk = dev.distantstock.menu.RequesterMenu.fromNetwork(31, player.getInventory(), gaugeWire);
         h.assertTrue(network.equals(openedDesk.openedNetworkId()),
@@ -388,7 +388,7 @@ public final class RequesterFlowGameTests {
                         && dev.distantstock.item.RequesterData.receivingGroupName(portable).isEmpty(),
                 "clearing 333 from a portable requester did not clear the server ItemStack");
 
-        FriendlyByteBuf itemWire = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf itemWire = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         dev.distantstock.menu.MenuSync.writeItem(itemWire, InteractionHand.MAIN_HAND, portable);
         var openedPortable = dev.distantstock.menu.RequesterMenu.fromNetwork(33, player.getInventory(), itemWire);
         h.assertTrue(openedPortable.openedReceivingGroup().isEmpty()

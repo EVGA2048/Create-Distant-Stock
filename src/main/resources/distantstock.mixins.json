@@ -24,7 +24,6 @@
     "client.PackagerRendererMixin",
     "client.PackageItemTooltipMixin",
     "client.LampConnectionHandlerMixin",
-    "client.RemoteFluidPackageRendererMixin",
     "client.FrogportVisualTintMixin",
     "client.PackagePortScreenMixin",
     "client.ChainConveyorFrogportSelectionMixin",

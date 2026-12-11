@@ -15,13 +15,12 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Create's redstone requester, pointed at a warehouse on another server.
@@ -159,15 +158,18 @@ public final class RemoteRedstoneRequesterBlockEntity extends RedstoneRequesterB
 
     /** The configured items as order lines, cut down to what the warehouse is known to hold. */
     private List<LinkQueues.Line> linesFor(RemoteBinding bound) {
-        Map<String, Integer> available = cachedStock(bound);
+        List<StockCache.Entry> summary = StockCache.get(bound.network());
         List<LinkQueues.Line> lines = new ArrayList<>();
         for (BigItemStack entry : encodedRequest.stacks()) {
             if (entry == null || entry.stack == null || entry.stack.isEmpty() || entry.count <= 0) {
                 continue;
             }
             String id = BuiltInRegistries.ITEM.getKey(entry.stack.getItem()).toString();
+            // A fluid is ordered by the form the warehouse counts it in, whatever amount the tank
+            // item in the slot happens to hold.
+            ItemStack key = dev.distantstock.stock.StockKeys.requestKey(entry.stack);
             int count = entry.count;
-            Integer known = available.get(id);
+            Integer known = knownStock(summary, id, key);
             if (known != null) {
                 if (known <= 0) {
                     if (!allowPartialRequests) {
@@ -180,24 +182,41 @@ public final class RemoteRedstoneRequesterBlockEntity extends RedstoneRequesterB
                 }
                 count = Math.min(count, known);
             }
-            lines.add(new LinkQueues.Line(id, count));
+            LinkQueues.Line line = dev.distantstock.stock.StockKeys.line(entry.stack, count, level.registryAccess());
+            if (line != null) {
+                lines.add(line);
+            }
         }
         return lines;
     }
 
-    /** The warehouse's last reported stock, by item id, or empty when nothing has reported yet. */
-    private Map<String, Integer> cachedStock(RemoteBinding bound) {
-        List<StockCache.Entry> summary = StockCache.get(bound.network());
+    /**
+     * The warehouse's last reported stock for one line, or null when nothing has reported yet or
+     * the report does not mention it. A line with a key is looked up by that key, because every
+     * fluid is the same tank item and counting them together would offer one fluid's stock for
+     * another's.
+     */
+    private static Integer knownStock(List<StockCache.Entry> summary, String id, ItemStack key) {
         if (summary == null || summary.isEmpty()) {
-            return Map.of();
+            return null;
         }
-        Map<String, Integer> counts = new HashMap<>();
+        int total = 0;
+        boolean found = false;
         for (StockCache.Entry entry : summary) {
-            if (entry != null && entry.itemId != null) {
-                counts.merge(entry.itemId, entry.count, Integer::sum);
+            if (entry == null) {
+                continue;
             }
+            if (!key.isEmpty()) {
+                if (!ItemStack.isSameItemSameComponents(entry.key, key)) {
+                    continue;
+                }
+            } else if (!id.equals(entry.itemId)) {
+                continue;
+            }
+            total += entry.count;
+            found = true;
         }
-        return counts;
+        return found ? total : null;
     }
 
     @Override

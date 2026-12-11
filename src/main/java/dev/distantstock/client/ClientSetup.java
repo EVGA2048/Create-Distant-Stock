@@ -193,6 +193,9 @@ public final class ClientSetup {
                     // The renderer still draws the packaged box outside the Flywheel check.
                     .neverSkipVanillaRender()
                     .apply();
+            if (net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")) {
+                dev.distantstock.compat.fluidlogistics.FluidLogisticsClientCompat.registerPackagerVisual();
+            }
             // Diagnostic/cache Frogports intentionally use Create's vanilla FrogportRenderer
             // rather than FrogportVisual. Their authored orange/green partial models are selected
             // by FrogportVisualTintMixin without multiplying colours over the cyan source texture.
@@ -228,6 +231,9 @@ public final class ClientSetup {
                     RemoteGaugeRenderer::new);
             e.registerBlockEntityRenderer(ModBlockEntities.GAUGE.get(), GaugeFlapRenderer::new);
             e.registerBlockEntityRenderer(ModBlockEntities.REMOTE_PACKAGER.get(), PackagerRenderer::new);
+            if (net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")) {
+                dev.distantstock.compat.fluidlogistics.FluidLogisticsClientCompat.registerPackagerRenderer(e);
+            }
             e.registerBlockEntityRenderer(ModBlockEntities.DOCK.get(), DockParcelRenderer::new);
             e.registerBlockEntityRenderer(ModBlockEntities.DIAGNOSTIC_FROGPORT.get(), FrogportRenderer::new);
             e.registerBlockEntityRenderer(ModBlockEntities.CACHE_FROGPORT.get(), FrogportRenderer::new);

@@ -1,5 +1,6 @@
 package dev.distantstock.block;
 
+import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -25,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class LoadedDevices {
     private static final Set<MonitorBlockEntity> MONITORS = ConcurrentHashMap.newKeySet();
-    private static final Set<RemotePackagerBlockEntity> PACKAGERS = ConcurrentHashMap.newKeySet();
+    private static final Set<PackagerBlockEntity> PACKAGERS = ConcurrentHashMap.newKeySet();
 
     public static void add(MonitorBlockEntity be) {
         MONITORS.add(be);
@@ -37,12 +38,12 @@ public final class LoadedDevices {
         dev.distantstock.routing.TowerActivation.markDirty();
     }
 
-    public static void add(RemotePackagerBlockEntity be) {
+    public static void add(PackagerBlockEntity be) {
         PACKAGERS.add(be);
         dev.distantstock.routing.TowerActivation.markDirty();
     }
 
-    public static void remove(RemotePackagerBlockEntity be) {
+    public static void remove(PackagerBlockEntity be) {
         PACKAGERS.remove(be);
         dev.distantstock.routing.TowerActivation.markDirty();
     }
@@ -61,16 +62,19 @@ public final class LoadedDevices {
         return List.copyOf(found);
     }
 
-    /** Loaded remote packagers, server side, same ordering rule as {@link #monitors()}. */
-    public static List<RemotePackagerBlockEntity> packagers() {
-        List<RemotePackagerBlockEntity> found = new ArrayList<>();
-        for (RemotePackagerBlockEntity be : PACKAGERS) {
+    /**
+     * Loaded remote packagers in either mode, server side, same ordering rule as {@link #monitors()}.
+     * Only the two remote packager classes add themselves here.
+     */
+    public static List<PackagerBlockEntity> packagers() {
+        List<PackagerBlockEntity> found = new ArrayList<>();
+        for (PackagerBlockEntity be : PACKAGERS) {
             if (serverSide(be.getLevel()) && !be.isRemoved()) {
                 found.add(be);
             }
         }
         found.sort(Comparator
-                .comparing((RemotePackagerBlockEntity be) -> be.getLevel().dimension().location().toString())
+                .comparing((PackagerBlockEntity be) -> be.getLevel().dimension().location().toString())
                 .thenComparingLong(be -> be.getBlockPos().asLong()));
         return List.copyOf(found);
     }

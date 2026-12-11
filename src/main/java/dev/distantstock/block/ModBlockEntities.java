@@ -68,6 +68,14 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemotePackagerBlockEntity>> REMOTE_PACKAGER =
             BES.register("remote_packager", () -> BlockEntityType.Builder.of(RemotePackagerBlockEntity::new,
                     ModBlocks.REMOTE_PACKAGER.get()).build(null));
+
+    /**
+     * The remote packager's fluid mode, behind the same block. The FluidLogistics bridge registers
+     * it when that addon is present; the id lives here so the rest of the mod can recognise it
+     * without naming any of the addon's classes.
+     */
+    public static final net.minecraft.resources.ResourceLocation REMOTE_FLUID_PACKAGER_ID =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(DistantStock.MODID, "remote_fluid_packager");
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SignalPanelBlockEntity>> SIGNAL_PANEL =
             BES.register("signal_panel", () -> BlockEntityType.Builder.of(SignalPanelBlockEntity::new,
                     ModBlocks.SIGNAL_PANEL.get()).build(null));

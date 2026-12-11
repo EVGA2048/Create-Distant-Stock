@@ -9,7 +9,7 @@ import dev.distantstock.item.RequesterItem;
 import dev.distantstock.stock.StockCache;
 import dev.distantstock.stock.NetworkDirectory;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -159,7 +159,7 @@ public final class RequesterMenu extends AbstractContainerMenu {
         }
     }
 
-    public static RequesterMenu fromNetwork(int id, Inventory inv, FriendlyByteBuf buf) {
+    public static RequesterMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         RequesterMenu menu = buf.readBoolean()
                 ? new RequesterMenu(id, inv, buf.readBlockPos())
                 : new RequesterMenu(id, inv, buf.readEnum(InteractionHand.class));

@@ -15,7 +15,8 @@ public final class ModNet {
         // v12 introduced LinkSnapshotS2C protocol-compatibility counters.
         // v20: ether boost payload for resonant chestplate flight.
         // v21: boost became a held on/off state instead of a one-shot impulse.
-        PayloadRegistrar r = e.registrar("21");
+        // v22: order and stock lines carry the item's components next to its id.
+        PayloadRegistrar r = e.registrar("22");
         r.playToServer(SetAddressC2S.TYPE, SetAddressC2S.STREAM_CODEC, SetAddressC2S::handle);
         r.playToServer(PlaceOrderC2S.TYPE, PlaceOrderC2S.STREAM_CODEC, PlaceOrderC2S::handle);
         r.playToServer(JoinNetworkC2S.TYPE, JoinNetworkC2S.STREAM_CODEC, JoinNetworkC2S::handle);

@@ -30,4 +30,19 @@ public final class FluidLogisticsClientCompat {
                                                MultiBufferSource buffers, int light) {
         FluidPackageItemRenderer.renderFluidContentsForEntity(stack, pose, buffers, light);
     }
+
+    /** The fluid mode is its own block entity type, so the renderer and the visual are its own too. */
+    public static void registerPackagerVisual() {
+        dev.engine_room.flywheel.lib.visualization.SimpleBlockEntityVisualizer
+                .builder(FluidLogisticsCompat.REMOTE_FLUID_PACKAGER.get())
+                .factory((context, be, partialTick) -> new com.simibubi.create.content.logistics.packager.PackagerVisual<>(context, be, partialTick))
+                .neverSkipVanillaRender()
+                .apply();
+    }
+
+    public static void registerPackagerRenderer(
+            net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(FluidLogisticsCompat.REMOTE_FLUID_PACKAGER.get(),
+                com.simibubi.create.content.logistics.packager.PackagerRenderer::new);
+    }
 }
