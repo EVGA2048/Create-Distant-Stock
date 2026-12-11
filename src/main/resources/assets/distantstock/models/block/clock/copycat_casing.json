@@ -1,19 +1,72 @@
 {
   "parent": "minecraft:block/block",
-  "render_type": "minecraft:solid",
-  "textures": {"panel": "create:block/copycat_base"},
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "panel": "create:block/copycat_base",
+    "particle": "#panel",
+    "iron": "create:block/industrial_iron_block"
+  },
   "elements": [
     {
-      "name": "copycat_panel",
-      "from": [0, 3.5, 8],
+      "name": "hours_panel",
+      "from": [8, 3.5, 8],
       "to": [16, 6.25, 15.5],
       "faces": {
-        "north": {"texture": "#panel"},
-        "south": {"texture": "#panel"},
-        "east": {"texture": "#panel"},
-        "west": {"texture": "#panel"},
-        "up": {"texture": "#panel"},
-        "down": {"texture": "#panel"}
+        "south": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#panel", "uv": [0, 0, 16, 16]}
+      },
+      "shade": false
+    },
+    {
+      "name": "minutes_panel",
+      "from": [0, 3.5, 8],
+      "to": [8, 6.25, 15.5],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#panel", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#panel", "uv": [0, 0, 16, 16]}
+      },
+      "shade": false
+    },
+    {
+      "name": "front_brace_1",
+      "from": [0, 3.5, 8],
+      "to": [3.5, 6.25, 8],
+      "shade": false,
+      "faces": {"north": {"texture": "#panel", "uv": [0, 0, 16, 16]}}
+    },
+    {
+      "name": "front_brace_2",
+      "from": [3.5, 3.5, 8],
+      "to": [7.0, 6.25, 8],
+      "shade": false,
+      "faces": {"north": {"texture": "#panel", "uv": [0, 0, 16, 16]}}
+    },
+    {
+      "name": "front_brace_3",
+      "from": [9, 3.5, 8],
+      "to": [12.5, 6.25, 8],
+      "shade": false,
+      "faces": {"north": {"texture": "#panel", "uv": [0, 0, 16, 16]}}
+    },
+    {
+      "name": "front_brace_4",
+      "from": [12.5, 3.5, 8],
+      "to": [16.0, 6.25, 8],
+      "shade": false,
+      "faces": {"north": {"texture": "#panel", "uv": [0, 0, 16, 16]}}
+    },
+    {
+      "name": "recessed_mount",
+      "from": [0.125, 3.625, 8.25],
+      "to": [15.875, 6.125, 15.25],
+      "faces": {
+        "north": {"texture": "#iron", "uv": [0, 15, 1, 16]},
+        "east": {"texture": "#iron", "uv": [0, 15, 1, 16]},
+        "west": {"texture": "#iron", "uv": [0, 15, 1, 16]}
       }
     }
   ]

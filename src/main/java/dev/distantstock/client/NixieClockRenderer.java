@@ -6,9 +6,11 @@ import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.content.decoration.copycat.CopycatModel;
 import com.simibubi.create.content.decoration.copycat.CopycatPanelBlock;
 import com.simibubi.create.foundation.utility.DyeHelper;
+import dev.distantstock.DistantStock;
 import dev.distantstock.block.ModBlocks;
 import dev.distantstock.block.NixieClockBlock;
 import dev.distantstock.block.NixieClockBlockEntity;
+import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.createmod.catnip.render.CachedBuffers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -31,7 +33,12 @@ public final class NixieClockRenderer implements BlockEntityRenderer<NixieClockB
     private static final float[] CENTRES = {13.5f, 10.2f, 8f, 5.8f, 2.5f};
     private static final String[] GLYPHS = "0123456789:".split("");
 
-    private static final ResourceLocation COPYCAT_BASE = ResourceLocation.fromNamespaceAndPath("create", "copycat_base");
+    private static final PartialModel EMPTY_CASE = PartialModel.of(ResourceLocation.fromNamespaceAndPath(
+            DistantStock.MODID, "block/clock/copycat_casing"));
+
+    public static void registerModels() {
+        // Initialise the same unskinned panel used by the inventory model before model baking.
+    }
 
     public NixieClockRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -85,12 +92,17 @@ public final class NixieClockRenderer implements BlockEntityRenderer<NixieClockB
 
     private static void renderCopycatCase(NixieClockBlockEntity clock, PoseStack pose, MultiBufferSource buffers,
                                           int light, int overlay) {
+        var material = clock.casingMaterial();
+        if (material.isAir()) {
+            CachedBuffers.partial(EMPTY_CASE, clock.getBlockState())
+                    .light(light).overlay(overlay)
+                    .renderInto(pose, buffers.getBuffer(RenderType.cutout()));
+            return;
+        }
         var mc = Minecraft.getInstance();
         var renderer = mc.getBlockRenderer();
         var panel = BuiltInRegistries.BLOCK.get(NixieClockBlock.COPYCAT_PANEL).defaultBlockState()
                 .setValue(CopycatPanelBlock.FACING, Direction.UP);
-        var material = clock.casingMaterial();
-        if (material.isAir()) material = BuiltInRegistries.BLOCK.get(COPYCAT_BASE).defaultBlockState();
         var data = ModelData.builder().with(CopycatModel.MATERIAL_PROPERTY, material).build();
         var model = renderer.getBlockModel(panel);
         int tint = mc.getBlockColors().getColor(material, clock.getLevel(), clock.getLevel() == null ? null : clock.getBlockPos(), 0);

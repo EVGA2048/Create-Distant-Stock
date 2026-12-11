@@ -17,6 +17,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import dev.distantstock.block.NixieClockBlock;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import org.joml.Matrix4f;
@@ -57,6 +61,9 @@ public final class NixieClockRenderSmoke {
                 }
                 lit.writeToFile(Path.of("nixie-clock.png"));
             }
+            try (var preview = copycatComparison(mc, target, memory)) {
+                preview.writeToFile(Path.of("copycat-clock.png"));
+            }
         } finally {
             view.popMatrix();
             RenderSystem.applyModelViewMatrix();
@@ -65,6 +72,40 @@ public final class NixieClockRenderSmoke {
             target.destroyBuffers();
             mc.getMainRenderTarget().bindWrite(true);
         }
+    }
+
+    private static NativeImage copycatComparison(Minecraft mc, TextureTarget target, ByteBufferBuilder memory) {
+        target.setClearColor(.18f, .20f, .20f, 1);
+        target.clear(Minecraft.ON_OSX);
+        target.bindWrite(true);
+        var buffers = MultiBufferSource.immediate(memory);
+        var state = ModBlocks.COPYCAT_NIXIE_CLOCK.get().defaultBlockState();
+        var clock = new NixieClockBlockEntity(BlockPos.ZERO, state);
+        var pose = new PoseStack();
+        pose.translate(208, 194, 0);
+        pose.scale(262, -262, 262);
+        pose.mulPose(Axis.XP.rotationDegrees(30));
+        pose.mulPose(Axis.YP.rotationDegrees(155));
+        pose.translate(0, .40625f, 0);
+        mc.getItemRenderer().renderStatic(new ItemStack(BuiltInRegistries.ITEM.get(NixieClockBlock.COPYCAT_PANEL)),
+                ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, null, 0);
+        buffers.endBatch();
+        pose = new PoseStack();
+        pose.translate(603, 202, 0);
+        pose.scale(332, -332, 332);
+        pose.mulPose(Axis.XP.rotationDegrees(24));
+        pose.mulPose(Axis.YP.rotationDegrees(155));
+        pose.translate(-.5, -.5, -.75);
+        mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        NixieClockRenderer.renderDisplay(clock, "18:32", pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        buffers.endBatch();
+        pose = new PoseStack();
+        pose.translate(973, 212, 0);
+        pose.scale(312, -312, 312);
+        mc.getItemRenderer().renderStatic(new ItemStack(ModBlocks.COPYCAT_NIXIE_CLOCK.get()), ItemDisplayContext.GUI,
+                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, null, 0);
+        buffers.endBatch();
+        return Screenshot.takeScreenshot(target);
     }
 
     private static NativeImage draw(Minecraft mc, TextureTarget target, ByteBufferBuilder memory, boolean lit) {
