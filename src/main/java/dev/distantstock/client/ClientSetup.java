@@ -175,7 +175,6 @@ public final class ClientSetup {
             ResonatorRenderer.registerModels();
             TowerCoreRenderer.registerModels();
             WallSounderRenderer.registerModels();
-            NixieClockRenderer.registerModels();
             SpecialFrogportModels.init();
             // Create normally lets Flywheel's GlassPipeVisual replace the vanilla block-entity
             // renderer entirely. In this pack that visual stops submitting fluid instances, so the
