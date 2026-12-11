@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:composite",
+  "textures": {"particle": "create:block/copycat_base"},
+  "display": {
+    "gui": {"rotation": [20, 155, 0], "translation": [0, -0.25, 0], "scale": [0.95, 0.95, 0.95]}
+  },
+  "children": {
+    "frame": {"parent": "distantstock:block/clock/hardware"},
+    "glass": {"parent": "distantstock:block/clock/glass"}
+  }
+}

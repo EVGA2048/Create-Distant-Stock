@@ -58,6 +58,8 @@ public final class ModItems {
             ITEMS.register("network_speaker", () -> new com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBlockItem(
                     ModBlocks.NETWORK_SPEAKER.get(), new Item.Properties()));
     public static final DeferredHolder<Item, BlockItem> NIXIE_CLOCK = block("nixie_clock", ModBlocks.NIXIE_CLOCK);
+    public static final DeferredHolder<Item, BlockItem> ANDESITE_NIXIE_CLOCK = block("andesite_nixie_clock", ModBlocks.ANDESITE_NIXIE_CLOCK);
+    public static final DeferredHolder<Item, BlockItem> COPYCAT_NIXIE_CLOCK = block("copycat_nixie_clock", ModBlocks.COPYCAT_NIXIE_CLOCK);
     public static final DeferredHolder<Item, BlockItem> REMOTE_PACKAGER = ITEMS.register("remote_packager",
             () -> new BlockItem(ModBlocks.REMOTE_PACKAGER.get(), new Item.Properties()));
     public static final DeferredHolder<Item, SignalLampPanelItem> CYAN_INDICATOR_LAMP = lamp("cyan_indicator_lamp", SignalLampPanelItem.Color.CYAN);
@@ -174,7 +176,9 @@ public final class ModItems {
                 out.accept(ANNOUNCER.get());
                 out.accept(NETWORK_BROADCASTER.get());
                 out.accept(NETWORK_SPEAKER.get());
+                out.accept(ANDESITE_NIXIE_CLOCK.get());
                 out.accept(NIXIE_CLOCK.get());
+                out.accept(COPYCAT_NIXIE_CLOCK.get());
                 out.accept(REMOTE_PACKAGER.get());
                 out.accept(CYAN_INDICATOR_LAMP.get());
                 out.accept(ORANGE_INDICATOR_LAMP.get());

@@ -9,6 +9,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsFormatt
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,8 +45,9 @@ final class ClockHourModeBehaviour extends BlockEntityBehaviour implements Value
 
     @Override
     public boolean bypassesInput(ItemStack stack) {
-        // Preserve the two explicit clock tools: dye recolours the display, wrench toggles mute.
-        return DyeColor.getColor(stack) != null || stack.is(Tags.Items.TOOLS_WRENCH);
+        // Let the clock handle dye, wrench and Copycat material interactions directly.
+        return DyeColor.getColor(stack) != null || stack.is(Tags.Items.TOOLS_WRENCH)
+                || (blockEntity.getBlockState().is(ModBlocks.COPYCAT_NIXIE_CLOCK.get()) && stack.getItem() instanceof BlockItem);
     }
 
     @Override

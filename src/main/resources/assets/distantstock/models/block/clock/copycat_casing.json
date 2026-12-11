@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:solid",
+  "textures": {"panel": "create:block/copycat_base"},
+  "elements": [
+    {
+      "name": "copycat_panel",
+      "from": [0, 3.5, 8],
+      "to": [16, 6.25, 15.5],
+      "faces": {
+        "north": {"texture": "#panel"},
+        "south": {"texture": "#panel"},
+        "east": {"texture": "#panel"},
+        "west": {"texture": "#panel"},
+        "up": {"texture": "#panel"},
+        "down": {"texture": "#panel"}
+      }
+    }
+  ]
+}

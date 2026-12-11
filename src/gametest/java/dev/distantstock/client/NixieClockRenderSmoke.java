@@ -1,21 +1,24 @@
 package dev.distantstock.client;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import dev.distantstock.block.ModBlocks;
+import dev.distantstock.block.NixieClockBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Blocks;
 import org.joml.Matrix4f;
 import java.nio.file.Path;
 
@@ -23,7 +26,7 @@ import java.nio.file.Path;
 public final class NixieClockRenderSmoke {
     public static void check() throws Exception {
         var mc = Minecraft.getInstance();
-        var target = new TextureTarget(800, 400, true, Minecraft.ON_OSX);
+        var target = new TextureTarget(1200, 400, true, Minecraft.ON_OSX);
         var view = RenderSystem.getModelViewStack();
         int lightId = RenderSystem.getShaderTexture(2);
         RenderSystem.backupProjectionMatrix();
@@ -33,7 +36,7 @@ public final class NixieClockRenderSmoke {
         try (var light = new DynamicTexture(white); var memory = new ByteBufferBuilder(262144)) {
             view.identity().translate(0, 0, -2000);
             RenderSystem.applyModelViewMatrix();
-            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 800, 400, 0, 1000, 3000), VertexSorting.ORTHOGRAPHIC_Z);
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 1200, 400, 0, 1000, 3000), VertexSorting.ORTHOGRAPHIC_Z);
             RenderSystem.setShaderColor(1, 1, 1, 1);
             Lighting.setupFor3DItems();
             RenderSystem.setShaderTexture(2, light.getId());
@@ -47,6 +50,10 @@ public final class NixieClockRenderSmoke {
                         }
                     }
                     if (changed < 120) throw new AssertionError("Clock filament hidden at x=" + centre);
+                }
+                // The sample should replace the skin of the case, even away from the mode lamp.
+                if (dark.getPixelRGBA(862, 270) == lit.getPixelRGBA(862, 270)) {
+                    throw new AssertionError("Copycat clock did not render the sampled block");
                 }
                 lit.writeToFile(Path.of("nixie-clock.png"));
             }
@@ -65,18 +72,26 @@ public final class NixieClockRenderSmoke {
         target.clear(Minecraft.ON_OSX);
         target.bindWrite(true);
         var buffers = MultiBufferSource.immediate(memory);
-        for (int i = 0; i < 2; i++) {
+        var variants = java.util.List.of(ModBlocks.ANDESITE_NIXIE_CLOCK.get(), ModBlocks.NIXIE_CLOCK.get(),
+                ModBlocks.COPYCAT_NIXIE_CLOCK.get());
+        for (int i = 0; i < variants.size(); i++) {
             var pose = new PoseStack();
             pose.translate(205 + i * 392, 202, 0);
             pose.scale(345, -345, 345);
             pose.mulPose(Axis.XP.rotationDegrees(i == 0 ? 4 : 14));
             pose.mulPose(Axis.YP.rotationDegrees(i == 0 ? 180 : 151));
             pose.translate(-.5, -.5, -.75);
-            var state = ModBlocks.NIXIE_CLOCK.get().defaultBlockState();
+            var state = variants.get(i).defaultBlockState();
+            var clock = new NixieClockBlockEntity(BlockPos.ZERO, state);
+            if (i == 1) {
+                clock.setColor(DyeColor.CYAN);
+                clock.setTwentyFourHour(false);
+            }
+            if (i == 2 && lit) clock.setCasingMaterial(Blocks.OXIDIZED_COPPER.defaultBlockState());
             mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            NixieClockRenderer.renderDisplay(state, lit ? (i == 0 ? "18:32" : "6:32") : "",
-                    i == 0 ? DyeColor.ORANGE : DyeColor.CYAN, i == 0,
-                    pose, buffers, OverlayTexture.NO_OVERLAY);
+            String text = clock.twentyFourHour() ? "18:32" : "6:32";
+            NixieClockRenderer.renderDisplay(clock, lit ? text : "", pose, buffers,
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
             buffers.endBatch();
         }
         return Screenshot.takeScreenshot(target);

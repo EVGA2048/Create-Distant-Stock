@@ -105,7 +105,7 @@ With the default configuration, each outgoing cross-server parcel costs the send
 | **Signal Lamps and Panels** | Cyan, orange, red, green, white and brass signal lamps for standalone or quarter-panel installations. |
 | **Brass Announcer** | A local broadcast terminal. Display Link values fill message templates and a redstone rising edge broadcasts to nearby players; template, prefix, sound and range are configurable. |
 | **Network Broadcaster + Network Speaker** | Binds the same template system to a Create logistics network: the broadcaster sends and distributed speakers announce the message to nearby players. |
-| **Nixie Clock** | Displays Minecraft time, accepts dyes for digit colour and switches between 12- and 24-hour display. |
+| **Andesite, Brass and Copycat Nixie Clocks** | Show game time in 12- or 24-hour format. Use dye to change the digits or a wrench to mute the chime. Use a block on the Copycat clock to sample its material, then sneak-use with an empty hand to reset the case. |
 | **Diagnostic Frogport** | Probes chain-conveyor addresses with Ping parcels and catches unroutable parcels as a diagnostic/quarantine exit. |
 | **Cache Frogport** | Temporarily takes over a blocked business address, stores real parcels and releases them again at a controlled rate after recovery. |
 

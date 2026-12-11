@@ -3,75 +3,19 @@
   "loader": "neoforge:composite",
   "textures": {"particle": "create:block/brass_casing"},
   "display": {
-    "gui": {
-      "rotation": [20, 155, 0],
-      "translation": [0, -0.25, 0],
-      "scale": [0.95, 0.95, 0.95]
-    }
+    "gui": {"rotation": [20, 155, 0], "translation": [0, -0.25, 0], "scale": [0.95, 0.95, 0.95]}
   },
   "children": {
-    "frame": {
+    "frame": {"parent": "distantstock:block/clock/hardware"},
+    "glass": {"parent": "distantstock:block/clock/glass"},
+    "casing": {
+      "parent": "distantstock:block/clock/casing",
+      "textures": {"casing": "create:block/brass_casing"}
+    },
+    "trim": {
       "render_type": "minecraft:solid",
-      "textures": {
-        "iron": "create:block/industrial_iron_block",
-        "casing": "create:block/brass_casing",
-        "clock": "create:block/cuckoo_clock",
-        "gauge": "create:block/factory_panel",
-        "tube": "create:block/nixie_tube"
-      },
+      "textures": {"clock": "create:block/cuckoo_clock"},
       "elements": [
-        {
-          "name": "wall_bracket",
-          "from": [1, 3, 14],
-          "to": [15, 10.5, 16],
-          "faces": {
-            "north": {"texture": "#iron"},
-            "east": {"texture": "#iron"},
-            "south": {"texture": "#iron"},
-            "west": {"texture": "#iron"},
-            "up": {"texture": "#iron"},
-            "down": {"texture": "#iron"}
-          }
-        },
-        {
-          "name": "base_foot",
-          "from": [0.5, 3, 8.625],
-          "to": [15.5, 3.5, 15.5],
-          "faces": {
-            "north": {"texture": "#iron"},
-            "east": {"texture": "#iron"},
-            "south": {"texture": "#iron"},
-            "west": {"texture": "#iron"},
-            "up": {"texture": "#iron"},
-            "down": {"texture": "#iron"}
-          }
-        },
-        {
-          "name": "hours_lower_casing",
-          "from": [8, 3.5, 8],
-          "to": [16, 4.875, 15.5],
-          "faces": {
-            "north": {"texture": "#casing", "uv": [0, 12, 16, 16]},
-            "east": {"texture": "#casing", "uv": [0, 12, 14, 16]},
-            "south": {"texture": "#casing", "uv": [0, 12, 16, 16]},
-            "west": {"texture": "#casing", "uv": [0, 12, 14, 16]},
-            "up": {"texture": "#casing", "uv": [0, 0, 16, 16]},
-            "down": {"texture": "#casing", "uv": [0, 0, 16, 16]}
-          }
-        },
-        {
-          "name": "hours_upper_casing",
-          "from": [8, 4.875, 8],
-          "to": [16, 6.25, 15.5],
-          "faces": {
-            "north": {"texture": "#casing", "uv": [0, 0, 16, 4]},
-            "east": {"texture": "#casing", "uv": [0, 0, 14, 4]},
-            "south": {"texture": "#casing", "uv": [0, 0, 16, 4]},
-            "west": {"texture": "#casing", "uv": [0, 0, 14, 4]},
-            "up": {"texture": "#casing", "uv": [0, 0, 16, 16]},
-            "down": {"texture": "#casing", "uv": [0, 0, 16, 16]}
-          }
-        },
         {
           "name": "hours_clock_inset",
           "from": [9.1, 3.95, 7.97],
@@ -79,181 +23,10 @@
           "faces": {"north": {"texture": "#clock", "uv": [0, 3, 6, 5]}}
         },
         {
-          "name": "minutes_lower_casing",
-          "from": [0, 3.5, 8],
-          "to": [8, 4.875, 15.5],
-          "faces": {
-            "north": {"texture": "#casing", "uv": [0, 12, 16, 16]},
-            "east": {"texture": "#casing", "uv": [0, 12, 14, 16]},
-            "south": {"texture": "#casing", "uv": [0, 12, 16, 16]},
-            "west": {"texture": "#casing", "uv": [0, 12, 14, 16]},
-            "up": {"texture": "#casing", "uv": [0, 0, 16, 16]},
-            "down": {"texture": "#casing", "uv": [0, 0, 16, 16]}
-          }
-        },
-        {
-          "name": "minutes_upper_casing",
-          "from": [0, 4.875, 8],
-          "to": [8, 6.25, 15.5],
-          "faces": {
-            "north": {"texture": "#casing", "uv": [0, 0, 16, 4]},
-            "east": {"texture": "#casing", "uv": [0, 0, 14, 4]},
-            "south": {"texture": "#casing", "uv": [0, 0, 16, 4]},
-            "west": {"texture": "#casing", "uv": [0, 0, 14, 4]},
-            "up": {"texture": "#casing", "uv": [0, 0, 16, 16]},
-            "down": {"texture": "#casing", "uv": [0, 0, 16, 16]}
-          }
-        },
-        {
           "name": "minutes_clock_inset",
           "from": [1.1, 3.95, 7.97],
           "to": [6.9, 5.8, 8],
           "faces": {"north": {"texture": "#clock", "uv": [0, 3, 6, 5]}}
-        },
-        {
-          "name": "h1_socket",
-          "from": [12.0, 6.25, 9.5],
-          "to": [15.0, 7.75, 12.5],
-          "faces": {
-            "north": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "east": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "south": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "west": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "up": {"uv": [6, 6, 12, 12], "rotation": 270, "texture": "#tube"},
-            "down": {"uv": [6, 6, 12, 12], "rotation": 90, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "h2_socket",
-          "from": [8.7, 6.25, 9.5],
-          "to": [11.7, 7.75, 12.5],
-          "faces": {
-            "north": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "east": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "south": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "west": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "up": {"uv": [6, 6, 12, 12], "rotation": 270, "texture": "#tube"},
-            "down": {"uv": [6, 6, 12, 12], "rotation": 90, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "m1_socket",
-          "from": [4.3, 6.25, 9.5],
-          "to": [7.3, 7.75, 12.5],
-          "faces": {
-            "north": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "east": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "south": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "west": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "up": {"uv": [6, 6, 12, 12], "rotation": 270, "texture": "#tube"},
-            "down": {"uv": [6, 6, 12, 12], "rotation": 90, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "m2_socket",
-          "from": [1.0, 6.25, 9.5],
-          "to": [4.0, 7.75, 12.5],
-          "faces": {
-            "north": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "east": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "south": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "west": {"uv": [0, 10, 6, 13], "texture": "#tube"},
-            "up": {"uv": [6, 6, 12, 12], "rotation": 270, "texture": "#tube"},
-            "down": {"uv": [6, 6, 12, 12], "rotation": 90, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "separator_socket",
-          "from": [7.125, 6.25, 10.125],
-          "to": [8.875, 7.5, 12],
-          "faces": {
-            "north": {"texture": "#tube", "uv": [0, 10, 6, 13]},
-            "east": {"texture": "#tube", "uv": [0, 10, 6, 13]},
-            "south": {"texture": "#tube", "uv": [0, 10, 6, 13]},
-            "west": {"texture": "#tube", "uv": [0, 10, 6, 13]},
-            "up": {"texture": "#tube", "uv": [0, 10, 6, 13]},
-            "down": {"texture": "#tube", "uv": [0, 10, 6, 13]}
-          }
-        },
-        {
-          "name": "separator_post",
-          "from": [7.5, 7.5, 10.25],
-          "to": [8.5, 11.75, 11.75],
-          "faces": {
-            "north": {"texture": "#iron"},
-            "east": {"texture": "#iron"},
-            "south": {"texture": "#iron"},
-            "west": {"texture": "#iron"},
-            "up": {"texture": "#iron"},
-            "down": {"texture": "#iron"}
-          }
-        },
-        {
-          "name": "gauge_rim",
-          "from": [6.875, 3.75, 7.7],
-          "to": [9.125, 5.875, 8],
-          "faces": {
-            "north": {"texture": "#gauge", "uv": [0, 0, 8, 8]},
-            "east": {"texture": "#gauge", "uv": [0, 0, 8, 8]},
-            "south": {"texture": "#gauge", "uv": [0, 0, 8, 8]},
-            "west": {"texture": "#gauge", "uv": [0, 0, 8, 8]},
-            "up": {"texture": "#gauge", "uv": [0, 0, 8, 8]},
-            "down": {"texture": "#gauge", "uv": [0, 0, 8, 8]}
-          }
-        }
-      ]
-    },
-    "tubes": {
-      "render_type": "minecraft:translucent",
-      "textures": {"tube": "create:block/nixie_tube"},
-      "elements": [
-        {
-          "name": "h1_glass",
-          "from": [12.0, 7.75, 9.5],
-          "to": [15.0, 12.25, 12.5],
-          "faces": {
-            "north": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "east": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "south": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "west": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "up": {"uv": [6, 0, 12, 6], "rotation": 180, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "h2_glass",
-          "from": [8.7, 7.75, 9.5],
-          "to": [11.7, 12.25, 12.5],
-          "faces": {
-            "north": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "east": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "south": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "west": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "up": {"uv": [6, 0, 12, 6], "rotation": 180, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "m1_glass",
-          "from": [4.3, 7.75, 9.5],
-          "to": [7.3, 12.25, 12.5],
-          "faces": {
-            "north": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "east": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "south": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "west": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "up": {"uv": [6, 0, 12, 6], "rotation": 180, "texture": "#tube"}
-          }
-        },
-        {
-          "name": "m2_glass",
-          "from": [1.0, 7.75, 9.5],
-          "to": [4.0, 12.25, 12.5],
-          "faces": {
-            "north": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "east": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "south": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "west": {"uv": [0, 1, 6, 10], "texture": "#tube"},
-            "up": {"uv": [6, 0, 12, 6], "rotation": 180, "texture": "#tube"}
-          }
         }
       ]
     }

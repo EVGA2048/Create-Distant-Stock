@@ -59,7 +59,10 @@ public final class SignalLampClientSmoke {
         if (mc.getOverlay() != null || mc.screen == null || mc.getModelManager().getMissingModel() == null) return;
         done = true;
         try {
-            verify(mc.getItemRenderer().getModel(new ItemStack(ModBlocks.NIXIE_CLOCK.get()), null, null, 0), mc);
+            for (var clock : java.util.List.of(ModBlocks.ANDESITE_NIXIE_CLOCK.get(), ModBlocks.NIXIE_CLOCK.get(),
+                    ModBlocks.COPYCAT_NIXIE_CLOCK.get())) {
+                verify(mc.getItemRenderer().getModel(new ItemStack(clock), null, null, 0), mc);
+            }
             dev.distantstock.client.NixieClockRenderSmoke.check();
             if (Arrays.stream(FactoryPanelConnectionHandler.class.getDeclaredMethods())
                     .noneMatch(m -> m.getName().contains("distantstock$lampOutput"))) {

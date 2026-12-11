@@ -1,10 +1,13 @@
 package dev.distantstock.block;
 
 import com.mojang.serialization.MapCodec;
+import com.simibubi.create.content.decoration.copycat.CopycatPanelBlock;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -15,6 +18,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -35,6 +39,9 @@ import org.jetbrains.annotations.Nullable;
 public final class NixieClockBlock extends BaseEntityBlock implements IWrenchable {
     public static final MapCodec<NixieClockBlock> CODEC = simpleCodec(NixieClockBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+
+    // Share Create’s material rules and panel geometry between interaction and rendering.
+    public static final ResourceLocation COPYCAT_PANEL = ResourceLocation.fromNamespaceAndPath("create", "copycat_panel");
 
     // The lower shelf projects from the wall; the tubes stand behind its front lip.
     private static final VoxelShaper SHAPE = VoxelShaper.forHorizontal(Shapes.or(
@@ -64,7 +71,19 @@ public final class NixieClockBlock extends BaseEntityBlock implements IWrenchabl
                                                Player player, net.minecraft.world.InteractionHand hand,
                                                BlockHitResult hit) {
         DyeColor dye = DyeColor.getColor(stack);
-        if (dye == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (dye == null) {
+            if (!state.is(ModBlocks.COPYCAT_NIXIE_CLOCK.get()) || !player.mayBuild()
+                    || !(BuiltInRegistries.BLOCK.get(COPYCAT_PANEL) instanceof CopycatPanelBlock panel)) {
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            }
+            BlockState material = panel.getAcceptedBlockState(level, pos, stack, hit.getDirection());
+            if (material == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof NixieClockBlockEntity clock) {
+                var shelf = panel.defaultBlockState().setValue(CopycatPanelBlock.FACING, Direction.UP);
+                clock.setCasingMaterial(panel.prepareMaterial(level, pos, shelf, player, hand, hit, material));
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof NixieClockBlockEntity clock) {
             // Create's own Nixie recolouring does not consume dye; keep the same interaction here.
             clock.setColor(dye);
@@ -75,6 +94,11 @@ public final class NixieClockBlock extends BaseEntityBlock implements IWrenchabl
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        if (state.is(ModBlocks.COPYCAT_NIXIE_CLOCK.get()) && player.mayBuild() && player.isShiftKeyDown()
+                && player.getMainHandItem().isEmpty() && level.getBlockEntity(pos) instanceof NixieClockBlockEntity clock) {
+            if (!level.isClientSide) clock.setCasingMaterial(Blocks.AIR.defaultBlockState());
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         return InteractionResult.PASS;
     }
 

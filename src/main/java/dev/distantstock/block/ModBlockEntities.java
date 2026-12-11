@@ -64,7 +64,7 @@ public final class ModBlockEntities {
                     ModBlocks.NETWORK_SPEAKER.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NixieClockBlockEntity>> NIXIE_CLOCK =
             BES.register("nixie_clock", () -> BlockEntityType.Builder.of(NixieClockBlockEntity::new,
-                    ModBlocks.NIXIE_CLOCK.get()).build(null));
+                    ModBlocks.NIXIE_CLOCK.get(), ModBlocks.ANDESITE_NIXIE_CLOCK.get(), ModBlocks.COPYCAT_NIXIE_CLOCK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemotePackagerBlockEntity>> REMOTE_PACKAGER =
             BES.register("remote_packager", () -> BlockEntityType.Builder.of(RemotePackagerBlockEntity::new,
                     ModBlocks.REMOTE_PACKAGER.get()).build(null));

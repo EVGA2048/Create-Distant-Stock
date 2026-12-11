@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["NN", "BP"],
+  "key": {
+    "N": {"item": "create:nixie_tube"},
+    "B": {"item": "create:andesite_alloy"},
+    "P": {"item": "create:precision_mechanism"}
+  },
+  "result": {"id": "distantstock:andesite_nixie_clock", "count": 1}
+}

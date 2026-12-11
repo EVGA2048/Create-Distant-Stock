@@ -5,10 +5,13 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import dev.distantstock.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -20,6 +23,7 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
     private DyeColor color = DyeColor.ORANGE;
     private boolean twentyFourHour = true;
     private boolean muted;
+    private BlockState casingMaterial = Blocks.AIR.defaultBlockState();
     private int displayedMinute = -1;
     private boolean displayedTwentyFourHour;
     private String cachedDisplay;
@@ -41,6 +45,17 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
 
     public boolean twentyFourHour() {
         return twentyFourHour;
+    }
+
+    public BlockState casingMaterial() {
+        return casingMaterial;
+    }
+
+    public void setCasingMaterial(BlockState material) {
+        if (!getBlockState().is(ModBlocks.COPYCAT_NIXIE_CLOCK.get()) || casingMaterial == material) return;
+        casingMaterial = material;
+        setChanged();
+        notifyUpdate();
     }
 
     public boolean muted() {
@@ -133,6 +148,7 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        if (!casingMaterial.isAir()) tag.put("CasingMaterial", NbtUtils.writeBlockState(casingMaterial));
         tag.putInt("Color", color.ordinal());
         tag.putBoolean("TwentyFourHour", twentyFourHour);
         tag.putBoolean("Muted", muted);
@@ -142,6 +158,9 @@ public final class NixieClockBlockEntity extends SmartBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        casingMaterial = getBlockState().is(ModBlocks.COPYCAT_NIXIE_CLOCK.get()) && tag.contains("CasingMaterial")
+                ? NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), tag.getCompound("CasingMaterial"))
+                : Blocks.AIR.defaultBlockState();
         int index = Math.clamp(tag.contains("Color") ? tag.getInt("Color") : DyeColor.ORANGE.ordinal(),
                 0, DyeColor.values().length - 1);
         color = DyeColor.values()[index];
