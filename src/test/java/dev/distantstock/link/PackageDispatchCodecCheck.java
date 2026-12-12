@@ -273,27 +273,60 @@ public final class PackageDispatchCodecCheck {
                 StockWireCodec.encodeResult(keyedStock, StockWireCodec.VERSION_WITH_PAGES));
         require(oldPeerStock.items().equals(List.of(new LinkQueues.Line("minecraft:iron_ingot", 512))),
                 "a version 2 stock reply still carried a keyed line");
-        // Keyed rows that do not fit one Router message are left out, key and all: a row that lost
-        // its key could not be told from its neighbours or packed. The plain rows still arrive.
+        // Keyed rows that do not fit one Router message must be split across pages, never stripped
+        // of their keys to squeeze into a single frame.
         String longKey = "k".repeat(dev.distantstock.stock.StockKeys.MAX_CHARS);
         var heavy = new java.util.ArrayList<LinkQueues.Line>();
         for (int i = 0; i < StockWireCodec.PAGE_ITEMS - 1; i++) {
             heavy.add(new LinkQueues.Line("minecraft:stone", i + 1, longKey));
         }
         heavy.add(new LinkQueues.Line("minecraft:iron_ingot", 512));
-        byte[] heavyBytes = StockWireCodec.encodeResult(
-                new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, heavy));
-        require(heavyBytes.length <= StockWireCodec.MAX_BYTES
-                        && StockWireCodec.decodeResult(heavyBytes).items()
-                        .equals(List.of(new LinkQueues.Line("minecraft:iron_ingot", 512))),
-                "a stock page too large with its keys did not leave out the keyed rows");
-        var fitting = new java.util.ArrayList<LinkQueues.Line>();
-        for (int i = 0; i < 20; i++) {
-            fitting.add(new LinkQueues.Line("minecraft:stone", i + 1, longKey));
+        try {
+            StockWireCodec.encodeResult(new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, heavy));
+            throw new AssertionError("an oversized keyed stock page was silently stripped of its keys");
+        } catch (IOException expected) { }
+        var heavyPages = StockWireCodec.paginate(heavy, network);
+        var reassembled = new java.util.ArrayList<LinkQueues.Line>();
+        for (int page = 0; page < heavyPages.size(); page++) {
+            var pageRows = heavyPages.get(page);
+            var pageData = new StockWireCodec.Result(UUID.randomUUID(), network, page, heavyPages.size(), pageRows);
+            byte[] pageBytes = StockWireCodec.encodeResult(pageData);
+            require(pageBytes.length <= StockWireCodec.MAX_BYTES && pageRows.size() <= StockWireCodec.PAGE_ITEMS,
+                    "a paginated stock page exceeded its byte or row budget");
+            reassembled.addAll(StockWireCodec.decodeResult(pageBytes).items());
         }
-        StockWireCodec.Result fittingPage = new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, fitting);
-        require(StockWireCodec.decodeResult(StockWireCodec.encodeResult(fittingPage)).equals(fittingPage),
-                "a stock page that fits one message lost its keys");
+        require(reassembled.equals(heavy), "byte-based stock pagination lost or reordered keyed rows");
+
+        // Pad a page to exactly MAX_BYTES, then add one plain row and require a split.
+        int plainOverhead = 4 + "minecraft:stone".length() + 4 + 1;
+        int keyedOverhead = plainOverhead + 4;
+        var boundaryRows = new java.util.ArrayList<LinkQueues.Line>();
+        boundaryRows.add(new LinkQueues.Line("minecraft:stone", 1, longKey));
+        while (StockWireCodec.encodeResult(new StockWireCodec.Result(
+                UUID.randomUUID(), network, 0, 1, boundaryRows)).length
+                + keyedOverhead + longKey.length() <= StockWireCodec.MAX_BYTES) {
+            boundaryRows.add(new LinkQueues.Line("minecraft:stone", boundaryRows.size() + 1, longKey));
+        }
+        var probe = new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, boundaryRows);
+        int slack = StockWireCodec.MAX_BYTES - StockWireCodec.encodeResult(probe).length;
+        if (slack > keyedOverhead) {
+            boundaryRows.add(new LinkQueues.Line("minecraft:stone", 999, "k".repeat(slack - keyedOverhead)));
+        } else {
+            LinkQueues.Line last = boundaryRows.remove(boundaryRows.size() - 1);
+            boundaryRows.add(new LinkQueues.Line(last.itemId(), last.count(),
+                    last.keyNbt().substring(0, last.keyNbt().length() - slack - plainOverhead)));
+            boundaryRows.add(new LinkQueues.Line("minecraft:stone", 999, ""));
+        }
+        StockWireCodec.Result exactPage = new StockWireCodec.Result(UUID.randomUUID(), network, 0, 1, boundaryRows);
+        require(StockWireCodec.encodeResult(exactPage).length == StockWireCodec.MAX_BYTES
+                        && StockWireCodec.paginate(boundaryRows, network).size() == 1,
+                "a stock page that exactly fills MAX_BYTES was split");
+        var overflowRows = new java.util.ArrayList<>(boundaryRows);
+        overflowRows.add(new LinkQueues.Line("minecraft:iron_ingot", 1));
+        require(StockWireCodec.paginate(overflowRows, network).size() == 2,
+                "a stock page one row over MAX_BYTES was not split");
+        require(StockWireCodec.paginate(List.of(), network).isEmpty(),
+                "an empty stock snapshot should produce no pre-cut pages");
         try {
             StockWireCodec.decodeResult(java.util.Arrays.copyOf(keyedStockBytes, keyedStockBytes.length + 1));
             throw new AssertionError("keyed stock result trailing data was accepted");

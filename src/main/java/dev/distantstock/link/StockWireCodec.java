@@ -97,16 +97,66 @@ public final class StockWireCodec {
         return version;
     }
 
+    static List<List<LinkQueues.Line>> paginate(List<LinkQueues.Line> items, RemoteNetworkId network)
+            throws IOException {
+        List<List<LinkQueues.Line>> pages = new ArrayList<>();
+        List<LinkQueues.Line> current = new ArrayList<>();
+        int headerBytes = resultHeaderBytes(VERSION, network);
+        int currentBytes = headerBytes;
+        for (LinkQueues.Line line : items) {
+            int lineBytes = lineBytes(line, VERSION);
+            if (headerBytes + lineBytes > MAX_BYTES) {
+                throw new IOException("Stock line exceeds wire limit");
+            }
+            if (!current.isEmpty()
+                    && (current.size() >= PAGE_ITEMS || currentBytes + lineBytes > MAX_BYTES)) {
+                pages.add(List.copyOf(current));
+                current = new ArrayList<>();
+                currentBytes = headerBytes;
+            }
+            current.add(line);
+            currentBytes += lineBytes;
+        }
+        if (!current.isEmpty()) {
+            pages.add(List.copyOf(current));
+        }
+        return pages;
+    }
+
+    private static int resultHeaderBytes(int version, RemoteNetworkId network) {
+        return Integer.BYTES * 3 + 16
+                + 16 + 16 + textBytes(network.dimensionId()) + 16
+                + (version >= VERSION_WITH_PAGES ? Integer.BYTES * 2 : 0);
+    }
+
+    private static int lineBytes(LinkQueues.Line line, int version) throws IOException {
+        int itemBytes = textBytes(line.itemId());
+        if (itemBytes - Integer.BYTES > 256) {
+            throw new IOException("Stock text exceeds limit");
+        }
+        int bytes = itemBytes + Integer.BYTES;
+        if (version >= VERSION) {
+            bytes += Byte.BYTES;
+            if (!line.keyNbt().isEmpty()) {
+                int keyBytes = textBytes(line.keyNbt());
+                if (keyBytes - Integer.BYTES > StockKeys.MAX_CHARS) {
+                    throw new IOException("Stock text exceeds limit");
+                }
+                bytes += keyBytes;
+            }
+        }
+        return bytes;
+    }
+
+    private static int textBytes(String value) {
+        return Integer.BYTES + value.getBytes(StandardCharsets.UTF_8).length;
+    }
+
     private static byte[] encodeResultVersion(Result result, int version) throws IOException {
         if (result.items().size() > PAGE_ITEMS) {
             throw new IOException("Stock result has too many items");
         }
         byte[] payload = encode(result, version, version >= VERSION);
-        if (payload.length > MAX_BYTES) {
-            // The keys made the page too large for one Router message. Without its key a row is one
-            // of several that share an item, and cannot be packed, so the keyed rows are left out.
-            payload = encode(result, version, false);
-        }
         if (payload.length > MAX_BYTES) {
             throw new IOException("Stock result exceeds wire limit");
         }
