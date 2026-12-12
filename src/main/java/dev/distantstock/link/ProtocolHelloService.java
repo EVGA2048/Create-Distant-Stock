@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Runtime peer capability table; deliberately separate from the stable network-announcement wire. */
 public final class ProtocolHelloService {
     public static final int CURRENT_PROTOCOL = 1;
+    /** Stock replies and order requests whose lines carry an item key as well as an item id. */
+    public static final String ITEM_KEYS = "item-keys-v1";
     private static final long REFRESH_MS = 45_000;
     private static final long STALE_MS = 120_000;
     private static final Set<String> REQUIRED = Set.of(
@@ -56,6 +58,7 @@ public final class ProtocolHelloService {
         caps.add("cache-lease-v1");
         caps.add("network-catalog-v1");
         caps.add("stock-pages-v2");
+        caps.add(ITEM_KEYS);
         if (ModList.get().isLoaded("fluidlogistics")) caps.add("fluid-package-v2");
         return Set.copyOf(caps);
     }
@@ -87,6 +90,12 @@ public final class ProtocolHelloService {
         Info info = PEERS.get(node);
         if (info == null || System.currentTimeMillis() - info.seenAt() > STALE_MS) return null;
         return info;
+    }
+
+    /** Only a hello this server has actually received counts; a peer it has not heard from has said nothing. */
+    public static boolean hasCapability(UUID node, String capability) {
+        Info info = peer(node == null ? null : node.toString());
+        return info != null && info.capabilities().contains(capability);
     }
 
     public static Compatibility compatibility(String node) {

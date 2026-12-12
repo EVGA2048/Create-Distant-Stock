@@ -19,7 +19,8 @@ import dev.distantstock.routing.RemoteNetworkId;
 public record StockSyncS2C(boolean demo, List<Line> items, List<NetworkLine> networks,
                            int offset, int total) implements CustomPacketPayload {
     public static final int PAGE_ITEMS = 128;
-    public record Line(String itemId, int count) {
+    /** {@code key} is the stack the network holds, when it carries components that set it apart. */
+    public record Line(String itemId, int count, net.minecraft.world.item.ItemStack key) {
     }
 
     /**
@@ -39,6 +40,7 @@ public record StockSyncS2C(boolean demo, List<Line> items, List<NetworkLine> net
     public static final StreamCodec<RegistryFriendlyByteBuf, Line> LINE_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, Line::itemId,
             ByteBufCodecs.VAR_INT, Line::count,
+            net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, Line::key,
             Line::new);
     public static final StreamCodec<RegistryFriendlyByteBuf, NetworkLine> NETWORK_CODEC =
             StreamCodec.of(StockSyncS2C::writeNetwork, StockSyncS2C::readNetwork);
@@ -66,7 +68,7 @@ public record StockSyncS2C(boolean demo, List<Line> items, List<NetworkLine> net
         int n = Math.min(stock.size(), start + PAGE_ITEMS);
         for (int i = start; i < n; i++) {
             StockCache.Entry e = stock.get(i);
-            lines.add(new Line(e.itemId, e.count));
+            lines.add(new Line(e.itemId, e.count, e.key));
         }
         List<NetworkLine> networks = new ArrayList<>();
         if (!dev.distantstock.routing.DistantNetworkDirectory.isFormalId(scope)) {
@@ -91,7 +93,7 @@ public record StockSyncS2C(boolean demo, List<Line> items, List<NetworkLine> net
             menu.stockTotal = msg.total;
             List<StockCache.Entry> list = new ArrayList<>();
             for (Line line : msg.items) {
-                list.add(new StockCache.Entry(line.itemId, line.count));
+                list.add(new StockCache.Entry(line.itemId, line.count, line.key));
             }
             if (msg.offset == 0) {
                 menu.stock = list;

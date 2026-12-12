@@ -52,6 +52,9 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
      */
     private static final int LIST_SHADE = 0x3A3A2A1E;
     private static final int HINT = 0xCDBCA8;
+    /** Fluid rows are labelled, tipped and clicked the way FluidLogistics' own stock keeper does it. */
+    private static final boolean FLUID_LOGISTICS =
+            net.neoforged.fml.ModList.get().isLoaded("fluidlogistics");
 
     private EditBox search;
     private EditBox address;
@@ -715,7 +718,12 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
                             .withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
         } else if (!hover.isEmpty()) {
-            g.renderTooltip(font, hover, mouseX, mouseY);
+            List<Component> fluid = hoveredEntry == null ? null : fluidTooltip(hover, hoveredEntry.count);
+            if (fluid != null) {
+                g.renderComponentTooltip(font, fluid, mouseX, mouseY);
+            } else {
+                g.renderTooltip(font, hover, mouseX, mouseY);
+            }
         } else if (createLockHovered(mouseX, mouseY)) {
             // Match Create's StockKeeperRequestScreen verbatim in meaning and presentation.  This
             // is Create's network lock, so inventing a Distant Stock text button here only made the
@@ -975,7 +983,7 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
         ms.popPose();
         ms.pushPose();
         ms.translate(0, 0, 200);
-        g.renderItemDecorations(font, stack, 1, 1, compact(count));
+        g.renderItemDecorations(font, stack, 1, 1, countLabel(stack, count));
         ms.popPose();
     }
 
@@ -1134,7 +1142,10 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
         }
         int cartAt = cartIndex((int) mx, (int) my);
         if (cartAt >= 0) {
-            removeCart(cartAt, rmb ? 1 : cart.get(cartAt).count);
+            ItemStack inCart = cart.get(cartAt).stack;
+            removeCart(cartAt, rmb
+                    ? Math.max(1, fluidStep(inCart, hasShiftDown(), hasControlDown()))
+                    : cart.get(cartAt).count);
             return true;
         }
         StockCache.Entry stockHit = hoveredStockEntry((int) mx, (int) my);
@@ -1145,7 +1156,7 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
             return true;
         }
         if (!hit.isEmpty()) {
-            addCart(hit, amount(rmb));
+            addCart(hit, amount(hit, rmb));
             return true;
         }
         return super.mouseClicked(mx, my, button);
@@ -1306,7 +1317,9 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
         // authoritative RequesterMenu state so a stale client packet cannot overwrite either one.
         List<PlaceOrderC2S.Line> lines = new ArrayList<>();
         for (CartLine line : cart) {
-            lines.add(new PlaceOrderC2S.Line(BuiltInRegistries.ITEM.getKey(line.stack.getItem()).toString(), line.count));
+            // The cart line's stack is the key the stock list sent: same item, same components.
+            lines.add(new PlaceOrderC2S.Line(
+                    BuiltInRegistries.ITEM.getKey(line.stack.getItem()).toString(), line.count, line.stack));
         }
         // A name typed into the field and not confirmed with Enter is still what the player means,
         // so the order commits it first and then reads the group. Both packets are handled in the
@@ -1319,9 +1332,14 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
         successTicks = 1;
     }
 
-    private int amount(boolean rmb) {
+    private int amount(ItemStack stack, boolean rmb) {
         if (rmb) {
             return 0;
+        }
+        // A fluid counts in millibuckets. One per click would be a thousand clicks to a bucket.
+        int fluid = fluidStep(stack, hasShiftDown(), hasControlDown());
+        if (fluid > 0) {
+            return fluid;
         }
         if (hasShiftDown()) {
             return 64;
@@ -1453,6 +1471,33 @@ public final class RequesterScreen extends AbstractContainerScreen<RequesterMenu
             return (n / 1000) + "k";
         }
         return String.valueOf(n);
+    }
+
+    /** What one click adds to a fluid's order. 0 for an ordinary item, which keeps the counts below. */
+    private static int fluidStep(ItemStack stack, boolean shift, boolean control) {
+        return FLUID_LOGISTICS
+                ? dev.distantstock.compat.fluidlogistics.FluidLogisticsCompat.requestStep(stack, shift, control)
+                : 0;
+    }
+
+    private static String countLabel(ItemStack stack, int count) {
+        if (FLUID_LOGISTICS) {
+            String amount = dev.distantstock.compat.fluidlogistics.FluidLogisticsCompat.amountLabel(stack, count);
+            if (amount != null) {
+                return amount;
+            }
+        }
+        return compact(count);
+    }
+
+    /**
+     * The tooltip for a fluid row, or null. The tank item's own tooltip shows the amount in the key,
+     * which is 1 mB for every fluid, where the player wants to know what the warehouse holds.
+     */
+    private static List<Component> fluidTooltip(ItemStack stack, int count) {
+        return FLUID_LOGISTICS
+                ? dev.distantstock.compat.fluidlogistics.FluidLogisticsCompat.stockTooltip(stack, count)
+                : null;
     }
 
     private static int withAlpha(int rgb, float a) {

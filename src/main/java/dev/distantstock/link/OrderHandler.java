@@ -73,7 +73,8 @@ final class OrderHandler implements HttpHandler {
             } catch (Exception ignored) {
             }
             if (!id.isEmpty() && n > 0) {
-                out.add(new LinkQueues.Line(id, n));
+                // The key is a base64 string, so it holds no brace for the scan above to trip over.
+                out.add(new LinkQueues.Line(id, n, LinkHttp.field(obj, "key")));
             }
             from = c + 1;
         }

@@ -276,6 +276,8 @@ tasks.named('check').configure {
     dependsOn 'verifyPonderScenes'
     dependsOn 'verifyPackagerParity'
     dependsOn 'verifyDockMotion'
+    dependsOn 'verifyBlockStates'
+    dependsOn 'verifyStockKeys'
     dependsOn 'verifyNetworkBroadcast'
     dependsOn 'verifyRequesterUnbind'
     dependsOn 'verifyArmorStats'
@@ -305,6 +307,25 @@ tasks.register('verifyDockMotion', JavaExec) {
     mainClass = 'dev.distantstock.client.DockParcelMotionCheck'
 }
 
+tasks.register('verifyBlockStates', JavaExec) {
+    dependsOn testClasses
+    // Vanilla's logging writes into ./logs. Keep that out of the project root.
+    workingDir layout.buildDirectory.dir('verify-block-states')
+    doFirst { workingDir.mkdirs() }
+    classpath = sourceSets.test.runtimeClasspath
+    args file('src/main/resources/assets/distantstock')
+    mainClass = 'dev.distantstock.client.BlockStateVariantCheck'
+}
+
+tasks.register('verifyStockKeys', JavaExec) {
+    dependsOn testClasses
+    // Vanilla's logging writes into ./logs. Keep that out of the project root.
+    workingDir layout.buildDirectory.dir('verify-stock-keys')
+    doFirst { workingDir.mkdirs() }
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.distantstock.stock.StockKeysCheck'
+}
+
 tasks.register('verifyPackagerParity', Exec) {
     group = 'verification'
     description = 'Checks packager model and tray compatibility against the installed Create jar.'
@@ -322,4 +343,4 @@ tasks.register('verifyAsyncSender', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'verifyAsyncSender' }
 
-dependencies { testImplementation files(transerverJar) }
+dependencies { testImplementation files(transerverJar, createJar) }

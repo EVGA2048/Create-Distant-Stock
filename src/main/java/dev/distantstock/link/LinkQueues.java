@@ -40,7 +40,18 @@ public final class LinkQueues {
         }
     }
 
-    public record Line(String itemId, int count) {
+    /**
+     * One ordered item. {@code keyNbt} is the stack to order as {@link PackageCodec} writes it, for
+     * an item whose components matter; empty otherwise. See {@link dev.distantstock.stock.StockKeys}.
+     */
+    public record Line(String itemId, int count, String keyNbt) {
+        public Line {
+            keyNbt = keyNbt == null ? "" : keyNbt;
+        }
+
+        public Line(String itemId, int count) {
+            this(itemId, count, "");
+        }
     }
 
     public static final class Parcel {

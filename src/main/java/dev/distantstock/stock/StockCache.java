@@ -20,13 +20,27 @@ public final class StockCache {
     public static final class Entry {
         public final String itemId;
         public final int count;
+        /**
+         * The stack the network holds, when its components set it apart from other stacks of the
+         * same item: every fluid is one compressed tank item. EMPTY for a plain item, which
+         * {@link #stack()} rebuilds from the id. Not to be modified; {@link #stack()} copies it.
+         */
+        public final ItemStack key;
 
         public Entry(String itemId, int count) {
+            this(itemId, count, ItemStack.EMPTY);
+        }
+
+        public Entry(String itemId, int count, ItemStack key) {
             this.itemId = itemId;
             this.count = count;
+            this.key = key == null ? ItemStack.EMPTY : key;
         }
 
         public ItemStack stack() {
+            if (!key.isEmpty()) {
+                return key.copy();
+            }
             if (itemId == null) {
                 return ItemStack.EMPTY;
             }

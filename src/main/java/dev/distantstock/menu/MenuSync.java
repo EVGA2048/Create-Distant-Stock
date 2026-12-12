@@ -9,6 +9,7 @@ import dev.distantstock.block.GaugeBlockEntity;
 import dev.distantstock.item.RequesterData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,7 +19,7 @@ import java.util.UUID;
 import dev.distantstock.routing.RemoteNetworkId;
 
 public final class MenuSync {
-    public static void writeItem(FriendlyByteBuf buf, InteractionHand hand, ItemStack stack) {
+    public static void writeItem(RegistryFriendlyByteBuf buf, InteractionHand hand, ItemStack stack) {
         buf.writeBoolean(false);
         buf.writeEnum(hand);
         UUID freq = RequesterData.freq(stack);
@@ -35,7 +36,7 @@ public final class MenuSync {
                 RequesterData.receivingGroupName(stack).orElse(""));
     }
 
-    public static void writeGauge(FriendlyByteBuf buf, BlockPos pos, GaugeBlockEntity gauge) {
+    public static void writeGauge(RegistryFriendlyByteBuf buf, BlockPos pos, GaugeBlockEntity gauge) {
         buf.writeBoolean(true);
         buf.writeBlockPos(pos);
         UUID freq = gauge == null ? null : gauge.freq();
@@ -96,7 +97,7 @@ public final class MenuSync {
         return remote == null ? "" : remote.name();
     }
 
-    public static void writeCatalog(FriendlyByteBuf buf, UUID freq, UUID scope) {
+    public static void writeCatalog(RegistryFriendlyByteBuf buf, UUID freq, UUID scope) {
         if (dev.distantstock.routing.DistantNetworkDirectory.isFormalId(scope) && (freq == null
                 || !NetworkDirectory.findByFreq(freq)
                         .map(row -> scope.equals(row.distantNetworkId())).orElse(false))) {
@@ -111,6 +112,7 @@ public final class MenuSync {
             StockCache.Entry e = list.get(i);
             buf.writeUtf(e.itemId);
             buf.writeVarInt(e.count);
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, e.key);
         }
         List<NetworkDirectory.Entry> networks = !dev.distantstock.routing.DistantNetworkDirectory.isFormalId(scope)
                 ? List.of()
@@ -141,12 +143,14 @@ public final class MenuSync {
         }
     }
 
-    public static void readCatalog(RequesterMenu menu, FriendlyByteBuf buf) {
+    public static void readCatalog(RequesterMenu menu, RegistryFriendlyByteBuf buf) {
         menu.demo = buf.readBoolean();
         int n = buf.readVarInt();
         List<StockCache.Entry> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            list.add(new StockCache.Entry(buf.readUtf(), buf.readVarInt()));
+            String itemId = buf.readUtf();
+            int count = buf.readVarInt();
+            list.add(new StockCache.Entry(itemId, count, ItemStack.OPTIONAL_STREAM_CODEC.decode(buf)));
         }
         menu.stock = list;
         menu.stockTotal = list.size();

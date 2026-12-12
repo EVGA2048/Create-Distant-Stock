@@ -11,6 +11,8 @@ import dev.distantstock.routing.RoutingChannels;
 import dev.distantstock.stock.CreateStock;
 import dev.distantstock.stock.NetworkDirectory;
 import dev.distantstock.stock.StockCache;
+import dev.distantstock.stock.StockKeys;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -36,11 +38,8 @@ public final class OrderService {
             return Result.EMPTY;
         }
         if (CreateStock.hasNetwork(freq)) {
-            List<StockCache.Entry> items = new ArrayList<>();
-            for (LinkQueues.Line line : lines) {
-                items.add(new StockCache.Entry(line.itemId(), line.count()));
-            }
-            boolean ok = CreateStock.request(freq, items, address);
+            List<StockCache.Entry> items = readable(lines, StockKeys.liveRegistries());
+            boolean ok = items != null && CreateStock.request(freq, items, address);
             LinkQueues.lastPack(freq, ok ? LinkQueues.PackResult.SUCCESS : LinkQueues.PackResult.NO_STOCK);
             return ok ? Result.QUEUED : Result.FAIL;
         }
@@ -150,6 +149,14 @@ public final class OrderService {
                     sourceNetwork.nodeId(), ProtocolHelloService.missingRequired(sourceNetwork.nodeId().toString()));
             return Result.INCOMPATIBLE;
         }
+        if (lines.stream().anyMatch(line -> !line.keyNbt().isEmpty())
+                && !ProtocolHelloService.hasCapability(sourceNetwork.nodeId(), ProtocolHelloService.ITEM_KEYS)) {
+            // Version 5 has nowhere to put what tells two fluids apart. Sending the other lines
+            // would answer an order with part of it, so the whole order waits for the peer to update.
+            LOG.warn("[DistantStock/Order] refused before remote request: source node {} has not announced {}",
+                    sourceNetwork.nodeId(), ProtocolHelloService.ITEM_KEYS);
+            return Result.INCOMPATIBLE;
+        }
         UUID correlationId = UUID.randomUUID();
         UUID childOrderId = UUID.randomUUID();
         try {
@@ -182,6 +189,24 @@ public final class OrderService {
     }
 
     /**
+     * The order's lines as stock entries, or null when one of them carries a key this server cannot
+     * read. Such an order is refused whole: packing its other lines would answer it with part of it.
+     */
+    private static List<StockCache.Entry> readable(List<LinkQueues.Line> lines, HolderLookup.Provider registries) {
+        List<StockCache.Entry> items = new ArrayList<>(lines.size());
+        for (LinkQueues.Line line : lines) {
+            StockCache.Entry entry = StockKeys.entry(line, registries);
+            if (entry == null) {
+                LOG.warn("[DistantStock/Order] refused: the line for {} carries a key that cannot be read on this server",
+                        line.itemId());
+                return null;
+            }
+            items.add(entry);
+        }
+        return items;
+    }
+
+    /**
      * Upgrade a stale local device binding to the live Create-network identity.
      *
      * <p>An exact directory hit is authoritative, including remote rows. Only an identity that is
@@ -201,8 +226,7 @@ public final class OrderService {
                                      List<LinkQueues.Line> lines) {
         if (lines == null || lines.isEmpty()) return Result.EMPTY;
         if (!CreateStock.hasNetwork(frequency)) return place(frequency, address, receivingGroup, lines);
-        List<StockCache.Entry> items = new ArrayList<>();
-        for (LinkQueues.Line line : lines) items.add(new StockCache.Entry(line.itemId(), line.count()));
+        List<StockCache.Entry> items = readable(lines, server.registryAccess());
         RemoteRoute route = new RemoteRoute(RemoteRoute.CURRENT_SCHEMA, destinationNode,
                 receivingGroup == null ? DockGroupDirectory.DEFAULT_GROUP_ID : receivingGroup,
                 UUID.randomUUID(), UUID.randomUUID());
@@ -214,7 +238,7 @@ public final class OrderService {
         // carry the configured destination-side address for applyHomeAddress() at the receiving
         // dock. Dropping homeAddress merely because both docks share a node leaves e.g. 111 on the
         // parcel after the crossing instead of translating it to 222.
-        boolean ok = CreateStock.request(frequency, items, address, server, route,
+        boolean ok = items != null && CreateStock.request(frequency, items, address, server, route,
                 homeAddress == null ? "" : homeAddress,
                 RouteLabels.receivingAddress(server, route));
         LinkQueues.lastPack(frequency, ok ? LinkQueues.PackResult.SUCCESS : LinkQueues.PackResult.NO_STOCK);
@@ -237,12 +261,13 @@ public final class OrderService {
         LinkQueues.Order order;
         int n = 0;
         while (n++ < 8 && (order = LinkQueues.pollInboundOrder()) != null) {
-            List<StockCache.Entry> items = new ArrayList<>();
-            for (LinkQueues.Line line : order.items) {
-                items.add(new StockCache.Entry(line.itemId(), line.count()));
-            }
             if (!CreateStock.hasNetwork(order.freq)) {
                 LinkQueues.lastPack(order.freq, LinkQueues.PackResult.UNLOADED);
+                continue;
+            }
+            List<StockCache.Entry> items = readable(order.items, server.registryAccess());
+            if (items == null) {
+                LinkQueues.lastPack(order.freq, LinkQueues.PackResult.NO_STOCK);
                 continue;
             }
             // An order without a usable source node keeps a null route: the parcel then relies on the

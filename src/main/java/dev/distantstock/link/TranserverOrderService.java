@@ -59,8 +59,24 @@ public final class TranserverOrderService {
             inbox.flush(server);
             try {
                 var items = new ArrayList<StockCache.Entry>();
+                // A line whose key cannot be read here is never its plain item, so the order is
+                // refused whole rather than packed from its other lines.
+                boolean unreadable = false;
                 for (LinkQueues.Line line : record.request().lines()) {
-                    items.add(new StockCache.Entry(line.itemId(), line.count()));
+                    StockCache.Entry entry = dev.distantstock.stock.StockKeys.entry(line, server.registryAccess());
+                    if (entry == null) {
+                        LOG.warn("[DistantStock/Order] rejected correlation={} child={}: the line for {} carries a key that cannot be read on this server",
+                                record.request().correlationId(), record.childOrderId(), line.itemId());
+                        unreadable = true;
+                        break;
+                    }
+                    items.add(entry);
+                }
+                if (unreadable) {
+                    inbox.state(record.childOrderId(), InboundOrderInbox.State.REJECTED,
+                            "a line carries a key this server cannot read");
+                    inbox.flush(server);
+                    continue;
                 }
                 UUID destination = destinationNode(server, record);
                 if (destination == null) {

@@ -5,6 +5,7 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity;
 import dev.distantstock.config.StockConfig;
 import dev.distantstock.item.RequesterData;
+import dev.distantstock.link.LinkQueues;
 import dev.distantstock.routing.DockGroup;
 import dev.distantstock.routing.DockGroupDirectory;
 import dev.distantstock.routing.RemoteGaugeOrders;
@@ -117,25 +118,36 @@ public final class RemoteOrderSlot {
         if (filter.isEmpty()) {
             return;
         }
-        int target = RemoteGaugeOrders.target(behaviour.getAmount(), behaviour.upTo,
-                filter.getMaxStackSize());
+        int perStack = stackSize(filter);
+        int target = RemoteGaugeOrders.target(behaviour.getAmount(), behaviour.upTo, perStack);
         int have = behaviour.getLevelInStorage();
         settle(have, target);
-        int cap = Math.max(1, filter.getMaxStackSize() * StockConfig.remoteGaugeOrderStacks());
+        int cap = Math.max(1, perStack * StockConfig.remoteGaugeOrderStacks());
         int count = RemoteGaugeOrders.plan(target, have, outstanding, cap);
         if (count <= 0) {
             return;
         }
-        if (RemoteGaugeOrders.orderAll(level.getServer(), binding.network(),
+        LinkQueues.Line line = dev.distantstock.stock.StockKeys.line(filter, count, level.registryAccess());
+        if (line != null && RemoteGaugeOrders.orderAll(level.getServer(), binding.network(),
                 binding.distantNetworkId(), binding.distantNetworkKnown(),
                 binding.address(), binding.receivingGroup(),
-                binding.homeAddress(), java.util.List.of(new dev.distantstock.link.LinkQueues.Line(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM
-                                .getKey(filter.getItem()).toString(), count)))) {
+                binding.homeAddress(), List.of(line))) {
             outstanding = count;
             since = level.getGameTime();
             changed();
         }
+    }
+
+    /**
+     * What one stack of the filter is. A fluid is counted in millibuckets and its tank item stacks
+     * to one, so for a fluid it is what one package holds: taken as the tank item's stack size, a
+     * stack would be a single millibucket and a panel would refill one per order.
+     */
+    private static int stackSize(ItemStack filter) {
+        int fluid = net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")
+                ? dev.distantstock.compat.fluidlogistics.FluidLogisticsCompat.packageAmount(filter)
+                : 0;
+        return fluid > 0 ? fluid : filter.getMaxStackSize();
     }
 
     /**
@@ -216,8 +228,7 @@ public final class RemoteOrderSlot {
         }
         ItemStack filter = behaviour.getFilter();
         GoggleText.line(tip, "goggle.distantstock.remote_gauge.target",
-                RemoteGaugeOrders.target(behaviour.getAmount(), behaviour.upTo,
-                        filter.getMaxStackSize()));
+                RemoteGaugeOrders.target(behaviour.getAmount(), behaviour.upTo, stackSize(filter)));
         if (!filter.isEmpty()) {
             GoggleText.line(tip, "goggle.distantstock.remote_gauge.stock",
                     behaviour.getLevelInStorage());

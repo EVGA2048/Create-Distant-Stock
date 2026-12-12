@@ -6,6 +6,7 @@ import dev.distantstock.routing.WorldIdentity;
 import dev.distantstock.stock.CreateStock;
 import dev.distantstock.stock.NetworkDirectory;
 import dev.distantstock.stock.StockCache;
+import dev.distantstock.stock.StockKeys;
 import dev.transerver.api.DeliveryResult;
 import dev.transerver.api.ReceivedMessage;
 import dev.transerver.api.TranserverApi;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.Items;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -30,13 +32,13 @@ public final class TranserverStockService {
     }
 
     /** One bounded immutable snapshot per warehouse; repeated panel opens reuse the same scan. */
-    private static Snapshot servedSnapshot(RemoteNetworkId network) {
+    private static Snapshot servedSnapshot(RemoteNetworkId network) throws IOException {
         long now = System.currentTimeMillis();
         Snapshot existing = SERVED_SNAPSHOTS.get(network);
         // An empty first capture can precede chunk loading or Create's initial inventory
         // summary. It must not pin an apparently empty warehouse for fifteen minutes.
         if (existing != null && now - existing.createdAt()
-                < (existing.items().isEmpty() ? 5_000L : SNAPSHOT_LIFETIME_MS)) return existing;
+                < (existing.pages().isEmpty() ? 5_000L : SNAPSHOT_LIFETIME_MS)) return existing;
         var canonical = NetworkDirectory.findByFreq(network.createFrequency())
                 .filter(NetworkDirectory.Entry::local).map(NetworkDirectory.Entry::networkId).orElse(null);
         if (canonical == null) return null;
@@ -49,15 +51,24 @@ public final class TranserverStockService {
                     + (StockWireCodec.PAGE_ITEMS * StockWireCodec.MAX_PAGES)
                     + " 种物品；当前快照按安全上限截断");
         }
+        MinecraftServer server = TranserverBridge.server();
+        var registries = server == null ? null : server.registryAccess();
         var lines = full.stream()
                 .limit((long) StockWireCodec.PAGE_ITEMS * StockWireCodec.MAX_PAGES)
-                .map(item -> new LinkQueues.Line(item.itemId, item.count)).toList();
+                .map(item -> StockKeys.stockLine(item, registries))
+                .filter(java.util.Objects::nonNull).toList();
+        var pages = StockWireCodec.paginate(lines, network);
+        if (pages.size() > StockWireCodec.MAX_PAGES) {
+            noteQuery(shortId(network) + " 带组件库存拆出 " + pages.size() + " 页；当前快照按 "
+                    + StockWireCodec.MAX_PAGES + " 页上限截断");
+            pages = List.copyOf(pages.subList(0, StockWireCodec.MAX_PAGES));
+        }
         if (SERVED_SNAPSHOTS.size() >= SNAPSHOT_LIMIT) {
             SERVED_SNAPSHOTS.entrySet().stream()
                     .min(java.util.Comparator.comparingLong(entry -> entry.getValue().createdAt()))
                     .ifPresent(entry -> SERVED_SNAPSHOTS.remove(entry.getKey(), entry.getValue()));
         }
-        Snapshot created = new Snapshot(lines, now);
+        Snapshot created = new Snapshot(pages, now);
         SERVED_SNAPSHOTS.put(network, created);
         return created;
     }
@@ -71,7 +82,7 @@ public final class TranserverStockService {
         LAST_ATTEMPT.clear();
         SERVED_SNAPSHOTS.clear();
     }
-    private record Snapshot(java.util.List<LinkQueues.Line> items, long createdAt) {}
+    private record Snapshot(List<List<LinkQueues.Line>> pages, long createdAt) {}
     private static final Map<RemoteNetworkId, Snapshot> SERVED_SNAPSHOTS = new ConcurrentHashMap<>();
     private static final int SNAPSHOT_LIMIT = 16;
     private static final long SNAPSHOT_LIFETIME_MS = 15 * 60_000L;
@@ -163,8 +174,9 @@ public final class TranserverStockService {
             if (network.nodeId().equals(local)) {
                 continue;
             }
-            // V2 pages require both nodes updated. A legacy peer cannot understand the new
-            // query frame; sending it anyhow would just manufacture dead letters indefinitely.
+            // V2 pages require both nodes updated. A legacy peer cannot understand the new query
+            // frame; sending it anyhow would just manufacture dead letters indefinitely. The same
+            // goes for the frame that carries item keys, so that one waits for the peer to announce it.
             if (ProtocolHelloService.compatibility(network.nodeId().toString())
                     != ProtocolHelloService.Compatibility.COMPATIBLE) continue;
             // 对面刚说过"不认识它"就先别追问 —— 但只是**等一等**，不是永远不问。这条以前是永久的
@@ -184,7 +196,10 @@ public final class TranserverStockService {
                 UUID queryId = UUID.randomUUID();
                 int page = NEXT_PAGE.getOrDefault(network, 0);
                 boolean queued = TranserverBridge.queueSend(network.nodeId().toString(), RoutingChannels.STOCK_QUERY,
-                        StockWireCodec.encodeQuery(new StockWireCodec.Query(queryId, network, page)), queryId.toString());
+                        StockWireCodec.encodeQuery(new StockWireCodec.Query(queryId, network, page),
+                                ProtocolHelloService.hasCapability(network.nodeId(), ProtocolHelloService.ITEM_KEYS)
+                                        ? StockWireCodec.VERSION : StockWireCodec.VERSION_WITH_PAGES),
+                        queryId.toString());
                 if (queued) {
                     OUTSTANDING.put(network, new Pending(queryId, page, System.currentTimeMillis()));
                     LAST_ATTEMPT.put(network, System.currentTimeMillis());
@@ -256,21 +271,18 @@ public final class TranserverStockService {
     private static void sendStockReply(ReceivedMessage message, StockWireCodec.Query query,
                                        Snapshot snapshot, CompletableFuture<DeliveryResult> applied)
             throws IOException {
-        int totalPages = Math.max(1, (snapshot.items().size() + StockWireCodec.PAGE_ITEMS - 1)
-                / StockWireCodec.PAGE_ITEMS);
+        int totalPages = Math.max(1, snapshot.pages().size());
         if (query.page() >= totalPages) {
             applied.complete(DeliveryResult.REJECTED);
             return;
         }
-        int start = query.page() * StockWireCodec.PAGE_ITEMS;
-        var lines = snapshot.items().subList(start,
-                Math.min(snapshot.items().size(), start + StockWireCodec.PAGE_ITEMS));
+        var lines = snapshot.pages().isEmpty() ? List.<LinkQueues.Line>of()
+                : snapshot.pages().get(query.page());
         StockWireCodec.Result result = new StockWireCodec.Result(query.queryId(), query.networkId(),
                 query.page(), totalPages, lines);
         var sent = TranserverBridge.sendAsync(message.source(), RoutingChannels.STOCK_RESULT,
-                StockWireCodec.queryVersion(message.payload()) == 1
-                        ? StockWireCodec.encodeLegacyResult(result)
-                        : StockWireCodec.encodeResult(result), query.queryId().toString());
+                StockWireCodec.encodeResult(result, Math.min(StockWireCodec.queryVersion(message.payload()),
+                        StockWireCodec.VERSION)), query.queryId().toString());
         sent.whenComplete((id, error) -> applied.complete(
                 error == null ? DeliveryResult.APPLIED : DeliveryResult.RETRY));
         noteQuery(shortId(query.networkId()) + " 已发送库存 " + lines.size()
@@ -349,7 +361,10 @@ public final class TranserverStockService {
                 if (id == null || BuiltInRegistries.ITEM.get(id) == Items.AIR) {
                     continue;
                 }
-                entries.add(new StockCache.Entry(line.itemId(), line.count()));
+                StockCache.Entry entry = StockKeys.entry(line, server.registryAccess());
+                if (entry != null) {
+                    entries.add(entry);
+                }
             }
             assembly.items.addAll(entries);
             assembly.nextPage++;

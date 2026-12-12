@@ -2,7 +2,6 @@ package dev.distantstock.routing;
 
 import dev.distantstock.link.LinkQueues;
 import dev.distantstock.link.OrderService;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 
@@ -80,9 +79,9 @@ public final class RemoteGaugeOrders {
         if (item.isEmpty() || count <= 0) {
             return false;
         }
-        String id = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
-        return orderAll(server, network, address, receivingGroup, "",
-                List.of(new LinkQueues.Line(id, count)));
+        dev.distantstock.link.LinkQueues.Line line = dev.distantstock.stock.StockKeys.line(item, count,
+                server == null ? null : server.registryAccess());
+        return line != null && orderAll(server, network, address, receivingGroup, "", List.of(line));
     }
 
     /**

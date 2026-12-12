@@ -31,8 +31,7 @@ public final class DistantStockMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.endsWith(".compat.FluidPackagerBlockEntityMixin")
-                || mixinClassName.endsWith(".client.RemoteFluidPackageRendererMixin")) {
+        if (mixinClassName.endsWith(".compat.FluidPackagerBlockEntityMixin")) {
             return fluidLogisticsPresent;
         }
         return true;

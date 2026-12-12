@@ -23,8 +23,10 @@ public final class OrderRequestCodec {
      * The packing server must not infer either from "local vs source" — a Distant Stock network may
      * have three or more server nodes, and the source warehouse must be able to reject a request
      * arriving from a different Distant Stock network without trusting the ordering client.
+     * Version 6 carries the ordered stack itself on a line whose components matter, next to its id.
      */
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
+    private static final int VERSION_WITH_LINE_KEYS = 6;
     private static final int VERSION_WITH_RECEIVING_ADDRESS = 5;
     private static final int VERSION_WITH_DISTANT_NETWORK = 4;
     private static final int VERSION_WITH_DESTINATION_NODE = 3;
@@ -89,13 +91,22 @@ public final class OrderRequestCodec {
     }
 
     public static byte[] encode(Request request) throws IOException {
+        // An order with no keyed line is written as version 5, which every peer since home addresses
+        // reads. The newer frame costs a peer its refusal, so it is only worth having when a line
+        // cannot be read without it.
+        boolean keyed = request.lines().stream().anyMatch(line -> !line.keyNbt().isEmpty());
+        return encode(request, keyed ? VERSION : VERSION_WITH_RECEIVING_ADDRESS);
+    }
+
+    /** Version 6 only to a peer that has announced it reads item keys; see OrderService. */
+    public static byte[] encode(Request request, int version) throws IOException {
         if (request.lines().isEmpty() || request.lines().size() > MAX_LINES) {
             throw new IOException("Order line count is invalid");
         }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
         out.writeInt(MAGIC);
-        out.writeInt(VERSION);
+        out.writeInt(version);
         RemoteNetworkId id = request.networkId();
         writeUuid(out, id.nodeId());
         writeUuid(out, id.worldId());
@@ -122,6 +133,12 @@ public final class OrderRequestCodec {
             }
             writeString(out, line.itemId());
             out.writeInt(line.count());
+            if (version >= VERSION_WITH_LINE_KEYS) {
+                out.writeBoolean(!line.keyNbt().isEmpty());
+                if (!line.keyNbt().isEmpty()) {
+                    writeString(out, line.keyNbt(), dev.distantstock.stock.StockKeys.MAX_CHARS);
+                }
+            }
         }
         byte[] result = bytes.toByteArray();
         if (result.length > MAX_PAYLOAD_BYTES) {
@@ -169,7 +186,11 @@ public final class OrderRequestCodec {
             if (amount <= 0) {
                 throw new IOException("Order line count must be positive");
             }
-            lines.add(new LinkQueues.Line(itemId, amount));
+            String keyNbt = "";
+            if (version >= VERSION_WITH_LINE_KEYS && in.readBoolean()) {
+                keyNbt = readString(in, dev.distantstock.stock.StockKeys.MAX_CHARS);
+            }
+            lines.add(new LinkQueues.Line(itemId, amount, keyNbt));
         }
         if (in.available() != 0) {
             throw new IOException("Order payload contains trailing data");
@@ -179,8 +200,12 @@ public final class OrderRequestCodec {
     }
 
     private static void writeString(DataOutputStream out, String value) throws IOException {
+        writeString(out, value, MAX_TEXT_BYTES);
+    }
+
+    private static void writeString(DataOutputStream out, String value, int maxBytes) throws IOException {
         byte[] bytes = (value == null ? "" : value).getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > MAX_TEXT_BYTES) {
+        if (bytes.length > maxBytes) {
             throw new IOException("Order text exceeds limit");
         }
         out.writeInt(bytes.length);
@@ -188,8 +213,12 @@ public final class OrderRequestCodec {
     }
 
     private static String readString(DataInputStream in) throws IOException {
+        return readString(in, MAX_TEXT_BYTES);
+    }
+
+    private static String readString(DataInputStream in, int maxBytes) throws IOException {
         int length = in.readInt();
-        if (length < 0 || length > MAX_TEXT_BYTES) {
+        if (length < 0 || length > maxBytes) {
             throw new IOException("Order text length is invalid");
         }
         byte[] bytes = in.readNBytes(length);

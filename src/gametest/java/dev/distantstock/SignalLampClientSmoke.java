@@ -150,11 +150,15 @@ public final class SignalLampClientSmoke {
                     "DISTANTSTOCK_REMOTE_REQUESTER_EFFECT_OK: powered model is distinct and Create effect packet accepts remote requester BE");
 
             if (net.neoforged.fml.ModList.get().isLoaded("fluidlogistics")) {
+                // FluidLogistics' package renderer draws any fluid parcel registered in Create's
+                // package partials itself: the shell in cutout, then the fluid. The shell this mod
+                // used to draw from a mixin into that renderer came out solid and hid the fluid, so
+                // that renderer has to stay free of ours.
                 Class<?> fluidRenderer = Class.forName(
                         "com.yision.fluidlogistics.content.logistics.fluidPackage.client.FluidAwarePackageRenderer");
                 if (Arrays.stream(fluidRenderer.getDeclaredMethods())
-                        .noneMatch(m -> m.getName().contains("distantstock$renderRemoteFluidPackage"))) {
-                    throw new AssertionError("Remote fluid package entity renderer mixin was not applied to FluidLogistics 1.3.x renderer");
+                        .anyMatch(m -> m.getName().contains("distantstock$renderRemoteFluidPackage"))) {
+                    throw new AssertionError("A Distant Stock mixin draws the remote fluid parcel shell in FluidLogistics' renderer again, which hides the fluid");
                 }
                 var remoteFluidId = ResourceLocation.fromNamespaceAndPath(DistantStock.MODID, "remote_fluid_package");
                 var remoteFluidModel = com.simibubi.create.AllPartialModels.PACKAGES.get(remoteFluidId);
@@ -163,7 +167,7 @@ public final class SignalLampClientSmoke {
                 }
                 verify(remoteFluidModel.get(), mc);
                 LogUtils.getLogger().info(
-                        "DISTANTSTOCK_REMOTE_FLUID_ENTITY_RENDERER_OK: 1.3.x renderer mixin applied and blue 12x12 shell partial baked");
+                        "DISTANTSTOCK_REMOTE_FLUID_ENTITY_RENDERER_OK: blue 12x12 shell partial baked and registered where FluidLogistics' renderer looks for it");
             }
             assertCasingUsesConnectedTextures(mc);
             for (boolean powered : new boolean[]{false, true}) {

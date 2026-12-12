@@ -91,6 +91,16 @@ public final class DockBlock extends BaseEntityBlock implements IWrenchable {
         return SHAPE;
     }
 
+    /**
+     * Open under the frame and under its glass lid, so the block cannot occlude: vanilla would drop
+     * every neighbouring face that touches it and the openings would look straight through the
+     * blocks around. The body still keeps its light.
+     */
+    @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return level.getMaxLightLevel();
+    }
+
     @Override
     protected BlockState rotate(BlockState state, Rotation rot) {
         return state.setValue(FACING, rot.rotate(state.getValue(FACING)));

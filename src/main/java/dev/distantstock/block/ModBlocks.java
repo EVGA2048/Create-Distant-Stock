@@ -13,7 +13,7 @@ public final class ModBlocks {
             DeferredRegister.create(Registries.BLOCK, DistantStock.MODID);
 
     public static final DeferredHolder<net.minecraft.world.level.block.Block, DockBlock> DOCK =
-            BLOCKS.register("dock", () -> new DockBlock(machine()));
+            BLOCKS.register("dock", () -> new DockBlock(machine().noOcclusion()));
     public static final DeferredHolder<net.minecraft.world.level.block.Block, DiagnosticFrogportBlock> DIAGNOSTIC_FROGPORT =
             BLOCKS.register("diagnostic_frogport", () -> new DiagnosticFrogportBlock(
                     BlockBehaviour.Properties.ofFullCopy(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
